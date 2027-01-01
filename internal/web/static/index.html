@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PLC Monitor · 통합 관제</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/map.css">
+  <link rel="stylesheet" href="/twin.css">
+  <link rel="stylesheet" href="/twin-labels.css">
+  <link rel="stylesheet" href="/records.css">
+  <link rel="stylesheet" href="/trends.css">
+  <link rel="stylesheet" href="/incidents.css">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/wall.css">
+  <link rel="stylesheet" href="/stage.css">
+  <meta name="theme-color" content="#ffffff">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 이동</a>
+  <header>
+    <div class="header-inner frame">
+      <a href="#overview" class="brand" translate="no"><img src="/logo.svg" width="29" height="31" alt="">PLC Monitor</a>
+      <nav aria-label="주 메뉴">
+        <a href="#overview"><i data-icon="dashboard"></i>통합 관제</a>
+        <a href="#devices"><i data-icon="list"></i>설비 목록</a>
+        <a href="#history"><i data-icon="history"></i>알람 이력</a>
+        <button id="wall" aria-label="관제실 모드" aria-pressed="false"><i data-icon="monitor"></i><span>관제실 모드</span></button>
+      </nav>
+      <div class="tools">
+        <span id="connection" role="status">서버 연결 중</span>
+        <button id="theme" class="icon-btn" title="밝은 화면으로 전환" aria-label="밝은 화면으로 전환"><i data-icon="sun"></i></button>
+        <button id="help" class="icon-btn" title="입력 안내" aria-label="입력 안내"><i data-icon="help"></i></button>
+        <button id="fullscreen" class="icon-btn" aria-label="전체 화면" title="전체 화면" hidden><i data-icon="expand"></i></button>
+      </div>
+    </div>
+  </header>
+  <main class="frame" id="main" tabindex="-1">
+    <div class="alerts" role="alert">
+      <div id="linkWarning" hidden>관제 서버와 연결이 끊겨 마지막 화면을 표시합니다. 설비의 통신 상태와는 별개입니다. 자동 재연결 중…</div>
+      <div id="inputWarning" hidden></div>
+    </div>
+    <div class="page-title">
+      <h1>자동창고</h1>
+      <span id="mode"></span>
+      <span id="lastUpdate"></span>
+      <time id="clock" aria-label="현재 시각"></time>
+      <div id="sourceActions"></div>
+      <div id="stageTools" role="group" aria-label="관제 패널">
+        <button id="telemetryToggle" aria-expanded="false" aria-controls="trendStrip incidentStrip"><i data-icon="signal"></i>신호 추이</button>
+        <button id="alarmsToggle" aria-expanded="false" aria-controls="rail"><i data-icon="bell"></i>알람 <b id="stageCount" aria-live="polite">0</b></button>
+      </div>
+    </div>
+    <div id="loading" role="status">관제 서버에서 상태를 불러오는 중…</div>
+    <noscript>이 화면에는 자바스크립트가 필요합니다.</noscript>
+    <section id="summary" aria-label="상태별 설비 수"></section>
+    <div id="overview" hidden>
+      <section class="panel" id="layout">
+        <div class="panel-head">
+          <h2>창고 조감도</h2><span class="subtle">예시</span>
+          <div class="switch" role="group" aria-label="보기 방식">
+            <button id="twin" aria-pressed="false" aria-label="3D 창고"><i data-icon="cube"></i>3D</button>
+            <button id="floor" aria-pressed="true"><i data-icon="layers"></i><span>조감도</span></button>
+            <button id="topology" aria-pressed="false"><i data-icon="tree"></i>토폴로지</button>
+          </div>
+          <span id="stageHint">드래그로 회전 · 휠로 확대</span>
+          <button class="icon-btn" id="showIDs" aria-label="전체 설비 ID 표시" aria-pressed="false" title="전체 설비 ID 표시"><i data-icon="tag"></i></button>
+          <button class="icon-btn" id="enlarge" title="배치도 확대" aria-label="배치도 확대"><i data-icon="expand"></i></button>
+        </div>
+        <div class="overlay-alert" role="alert" hidden></div>
+        <div id="viewNotice" role="status" hidden></div>
+        <div id="drawing" tabindex="0" role="region" aria-label="설비 위치 및 관제 상태. 확대 후 드래그하거나 방향키로 이동하세요."></div>
+        <div class="map-foot">
+          <button id="siteSetup" title="도면 설정" aria-label="도면 설정" aria-haspopup="dialog"><i data-icon="blueprint"></i><span>도면 설정</span></button>
+          <button id="jump" aria-controls="drawing" hidden><i data-icon="target"></i><span></span></button>
+          <span id="locator"></span>
+          <button class="icon-btn" id="orbitLeft" title="왼쪽으로 회전" aria-label="왼쪽으로 회전"><i data-icon="rotateLeft"></i></button>
+          <button class="icon-btn" id="orbitRight" title="오른쪽으로 회전" aria-label="오른쪽으로 회전"><i data-icon="rotateRight"></i></button>
+          <button id="topView" hidden title="위에서 보기" aria-label="위에서 보기"><i data-icon="plan"></i>평면</button>
+          <button class="icon-btn" id="zoomOut" aria-label="축소" title="축소"><i data-icon="minus"></i></button>
+          <button id="zoomReset" aria-label="배율과 위치 초기화" title="배율과 위치 초기화">100%</button>
+          <button class="icon-btn" id="zoomIn" aria-label="확대" title="확대"><i data-icon="plus"></i></button>
+        </div>
+      </section>
+      <section class="panel" id="rail">
+        <div class="panel-head">
+          <h2>실시간 알람</h2><b id="alarmCount" aria-live="polite" title="중요도순 · 장애, 통신두절, 경고, 오래된 값"></b>
+          <span class="sort-note">중요도순</span>
+          <a href="#history" class="more">이력 보기<i data-icon="right"></i></a>
+          <button id="railClose" class="icon-btn" aria-label="알람 목록 닫기"><i data-icon="close"></i></button>
+        </div>
+        <div id="alarms"></div>
+        <div id="excluded" hidden></div>
+      </section>
+    </div>
+    <section id="trendStrip" aria-label="주요 설비 신호 추이" hidden></section>
+    <section id="incidentStrip" aria-label="최근 알람 발생과 복구" hidden></section>
+    <section id="inventory" class="panel" hidden>
+      <div class="panel-head results-head">
+        <h2 id="listTitle"></h2><span class="subtle" id="resultCount"></span>
+        <div class="filters">
+          <label class="search"><i data-icon="search"></i><input type="search" id="query" name="query" autocomplete="off" spellcheck="false" placeholder="설비 ID, 이름, 구역 검색…" aria-label="설비 ID, 이름, 구역 검색"></label>
+          <select id="kind" name="kind" aria-label="설비 유형"><option value="">모든 유형</option></select>
+          <select id="status" name="status" aria-label="설비 상태"><option value="">모든 상태</option></select>
+          <button id="reset" class="icon-btn" title="필터 초기화" aria-label="필터 초기화"><i data-icon="reset"></i></button>
+        </div>
+      </div>
+      <div class="table-wrap"><table><thead></thead><tbody></tbody></table></div>
+      <div class="no-match" hidden></div>
+    </section>
+    <footer><span><i data-icon="lock"></i>읽기 전용 · 수집 실패는 설비 정지를 의미하지 않습니다.</span><button data-guide>관측 파일 입력 안내<i data-icon="right"></i></button></footer>
+  </main>
+  <dialog id="detail" aria-labelledby="detailTitle">
+    <div class="panel-head"><h2 id="detailTitle" translate="no"></h2><button data-close class="icon-btn" aria-label="닫기" autofocus><i data-icon="close"></i></button></div>
+    <div class="overlay-alert" role="alert" hidden></div>
+    <div id="detailContent"></div>
+  </dialog>
+  <dialog id="siteEditor" aria-labelledby="siteTitle">
+    <div class="panel-head"><h2 id="siteTitle"><i data-icon="blueprint"></i>도면 설정</h2><button data-close class="icon-btn" aria-label="닫기"><i data-icon="close"></i></button></div>
+    <div class="site-body">
+      <p>승인된 평면도를 선택한 뒤 설비별로 위치를 찍으세요. 좌표는 고정되며 실제 이동 위치가 아닙니다.</p>
+      <p class="subtle">이 탭에서만 사용합니다. 서버에 전송되지 않으며 새로고침하면 초기화됩니다.</p>
+      <div class="site-tools">
+        <input type="file" id="planFile" aria-label="도면 이미지 선택" accept="image/png,image/jpeg,image/webp">
+        <select id="planID" aria-label="배치할 설비"></select>
+        <button id="unplace" class="btn" disabled>위치 해제</button>
+      </div>
+      <div id="planArea" hidden>
+        <canvas id="planPreview" tabindex="0" aria-label="선택한 설비의 위치 지정. 방향키로 이동, Enter로 배치"></canvas>
+        <p class="subtle">방향키로 십자선 이동 · Enter로 배치 · Shift와 함께 누르면 미세 조정</p>
+      </div>
+      <p id="planMessage" role="status"></p>
+      <div class="site-tools">
+        <button id="clearSite" class="btn">예시 배치로 복귀</button>
+        <button class="btn" data-close>취소</button>
+        <button id="applySite" class="btn primary" disabled>도면 적용</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="panel-head"><h2 id="guideTitle"><i data-icon="file"></i>관측 파일 입력 안내</h2><button data-close class="icon-btn" aria-label="닫기"><i data-icon="close"></i></button></div>
+    <div class="guide-body">
+      <p>승인된 로컬 JSONL 파일을 읽기 전용으로 사용합니다. 설비나 운영 DB에 직접 접속하지 않습니다. 배치와 연결 관계는 예시입니다.</p>
+      <h3>1. 관측 파일 준비</h3>
+      <p>UTF-8 파일에 한 줄에 한 건씩 기록합니다. 시각은 실제 관측 시각(RFC 3339)으로 바꾸세요.</p>
+      <pre>{"id":"STC-01","at":"2026-12-01T12:00:00+09:00","status":"warning","reason":"승강 온도 상승","signals":{"온도":"72 °C"}}</pre>
+      <p>설비 목록의 ID를 사용하세요. <b>normal</b> 정상, <b>warning</b> 경고, <b>fault</b> 장애, <b>offline</b> 통신두절입니다. 통신두절에는 signals를 넣지 마세요.</p>
+      <h3>2. 서버 다시 시작</h3>
+      <pre>plc-monitor -input observations.jsonl</pre>
+      <p>2초마다 파일을 확인합니다. 설비마다 직전 시각보다 새로운 값만 반영합니다. 기록이 없으면 미수집, 성공 후 <b id="threshold"></b>이 지나면 오래된 값입니다. 기준은 <code>-stale-after 1m</code>처럼 설정합니다.</p>
+      <p>통신두절이나 오래된 값은 마지막 설비 장애의 복구를 뜻하지 않습니다. 이력은 최근 상태 변경 200건으로, 재시작 시 입력 파일에서 다시 구성합니다.</p>
+      <h3>3. 배치도 읽기</h3>
+      <p>기본 배치도와 토폴로지는 예시입니다. 도면 설정에서 현장 이미지를 선택하고 설비 ID별 고정 위치를 지정할 수 있습니다. 도면을 바꿔도 입력 설비와 구역명은 바뀌지 않습니다.</p>
+      <p>3D는 WebGL 2가 필요합니다. 드래그로 회전하고 휠로 확대하세요. 설비를 클릭하면 카메라가 이동하고, ID를 누르면 상세 정보가 열립니다. 평면은 위에서 보기, 초기화는 기본 시점입니다. 저사양 환경에서는 조감도를 선택하세요.</p>
+      <p>3D 랙과 화물은 예시이며 실재고가 아닙니다. 위치 관측이 없는 장비는 예시 위치에, 통신두절이나 수집 지연이 있는 장비는 마지막으로 확인한 위치에 표시됩니다.</p>
+      <p>빨간 외곽선은 장애, 파란 외곽선은 선택하거나 필터로 강조한 설비입니다. 수집이 중단되면 마지막 장애의 해제 여부는 알람에서 확인하세요.</p>
+      <p>3D에서는 알람과 신호 추이를 각각 열고 닫을 수 있습니다. 위치 버튼으로 해당 설비에 접근하고, 좌우 회전 버튼으로 가려진 면을 확인하세요.</p>
+      <p>조감도에는 알람이 있는 설비 ID가 표시됩니다. 태그 버튼으로 전체 ID를 보거나 설비를 선택해 상세 정보를 확인하세요. 화물과 동선, 관측 위치가 없는 설비의 배치는 예시입니다.</p>
+      <p>조감도에는 가장 최근에 발생한 활성 장애의 원인이 표시됩니다. 다른 장애에 마우스를 올리거나 키보드로 선택하면 해당 원인이 표시됩니다. 긴 내용은 설비 상세에서 확인하세요.</p>
+      <p>컨베이어의 이송 표시는 새 관측의 <code>이송 속도</code>가 양수일 때만 잠시 나타납니다. 예: <code>0.8 m/s</code>. 표시가 없어도 정지를 뜻하지 않습니다.</p>
+      <p>예시 배치도의 크레인은 <code>위치: 01 베이 · 1단</code>, 이송차는 <code>레일 위치: 12 m</code> 형태의 신호를 사용합니다. 베이 1~30과 레일 0~84 m는 예시 범위입니다.</p>
+      <p>알람의 위치 버튼을 누르면 해당 설비가 확대됩니다. 드래그나 방향키로 이동하고, 배율 숫자를 눌러 초기화하세요.</p>
+      <h3>4. 추세와 알람</h3>
+      <p>설비별 수치 신호 최대 3개, 신호별 최근 30개 관측을 표시합니다. 구간 사이의 빈칸은 관측 공백입니다. 미수집이나 통신두절은 장애 복구가 아닙니다.</p>
+    </div>
+  </dialog>
+</body>
+</html>

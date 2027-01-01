@@ -1,0 +1,792 @@
+/* Overview signal summaries, sparklines, and device detail trends.
+   Uses shared surface and state tokens from app.css. */
+#trendStrip {
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+#trendStrip .trend-grid {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+#trendStrip .trend-card {
+  position: relative;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(76px, 32%);
+  grid-template-rows: auto;
+  align-items: start;
+  align-content: stretch;
+  justify-content: normal;
+  column-gap: clamp(12px, 1.8vw, 24px);
+  width: auto;
+  min-width: 0;
+  min-height: 92px;
+  margin: 0;
+  padding: 16px 22px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color .15s ease-out;
+}
+
+#trendStrip .trend-card:first-child {
+  padding-left: 0;
+}
+
+#trendStrip .trend-card:last-child {
+  padding-right: 0;
+}
+
+#trendStrip .trend-card + .trend-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+#trendStrip .trend-card:hover {
+  background: var(--raised);
+}
+
+#trendStrip .trend-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  background: var(--raised);
+}
+
+#trendStrip .trend-card-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+#trendStrip .trend-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#trendStrip .trend-card-metric {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#trendStrip .trend-card-id {
+  flex: none;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+
+#trendStrip .trend-card-state {
+  flex: none;
+  margin-inline-start: 4px;
+  color: var(--tone);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+#trendStrip .trend-card-main {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+#trendStrip .trend-card-value {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: clamp(27px, 2.15vw, 35px);
+  font-weight: 650;
+  line-height: 1.05;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#trendStrip .trend-card-unit {
+  flex: none;
+  color: var(--secondary);
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+#trendStrip .trend-card.is-previous .trend-card-value {
+  color: var(--secondary);
+}
+
+#trendStrip .trend-card-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+#trendStrip .trend-card-kind {
+  flex: none;
+  height: auto;
+  color: var(--secondary);
+  font-size: inherit;
+  font-weight: 650;
+  line-height: inherit;
+  white-space: nowrap;
+}
+
+#trendStrip .trend-card[data-currency="observed"] .trend-card-kind {
+  color: var(--muted);
+}
+
+#trendStrip .trend-card.is-source-error:not(.is-previous) .trend-card-kind {
+  color: var(--warning);
+}
+
+#trendStrip .trend-card-time {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: inherit;
+  line-height: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#trendStrip .trend-card-time time {
+  color: var(--secondary);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+#trendStrip .trend-card-chart {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+#trendStrip .trend-card-chart .trend-spark {
+  width: 100%;
+  height: 31px;
+  flex: none;
+  overflow: visible;
+}
+
+#trendStrip .trend-card-context {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#trendStrip .trend-card-samples {
+  color: var(--secondary);
+  font-weight: 600;
+}
+
+#trendStrip .trend-card-window {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sparklines */
+.trend-spark {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.trend-spark-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.trend-spark-dot {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+#trendStrip .trend-card[data-state="warning"] .trend-spark-line,
+#trendStrip .trend-card[data-state="warning"] .trend-spark-dot {
+  stroke: var(--warning);
+}
+
+#trendStrip .trend-card[data-state="fault"] .trend-spark-line,
+#trendStrip .trend-card[data-state="fault"] .trend-spark-dot {
+  stroke: var(--fault);
+}
+
+#trendStrip .trend-card.is-source-error:not(.is-previous) .trend-spark-line,
+#trendStrip .trend-card.is-source-error:not(.is-previous) .trend-spark-dot {
+  stroke: var(--warning);
+}
+
+#trendStrip .trend-card.is-previous .trend-spark-line,
+#trendStrip .trend-card.is-previous .trend-spark-dot {
+  stroke: var(--muted);
+  opacity: .72;
+}
+
+body.paused #trendStrip .trend-card .trend-spark-line,
+body.paused #trendStrip .trend-card .trend-spark-dot {
+  opacity: .45;
+}
+
+body.paused #trendStrip .trend-card-value {
+  color: var(--secondary);
+}
+
+/* Wall strip stays compact beneath the fullscreen warehouse. */
+.wall #trendStrip .trend-grid {
+  max-height: 78px;
+}
+
+.wall #trendStrip .trend-card {
+  height: 78px;
+  min-height: 0;
+  padding: 8px 16px;
+  column-gap: 14px;
+}
+
+.wall #trendStrip .trend-card:first-child {
+  padding-left: 0;
+}
+
+.wall #trendStrip .trend-card:last-child {
+  padding-right: 0;
+}
+
+.wall #trendStrip .trend-card + .trend-card::before {
+  top: 10px;
+  bottom: 10px;
+}
+
+.wall #trendStrip .trend-card-copy {
+  gap: 1px;
+}
+
+.wall #trendStrip .trend-card-head {
+  gap: 6px;
+}
+
+.wall #trendStrip .trend-card-metric {
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.wall #trendStrip .trend-card-state {
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.wall #trendStrip .trend-card-id {
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.wall #trendStrip .trend-card-value {
+  font-size: 24px;
+  line-height: 1.05;
+}
+
+.wall #trendStrip .trend-card-unit {
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.wall #trendStrip .trend-card-foot {
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.wall #trendStrip .trend-card-time time {
+  font-size: 11px;
+}
+
+.wall #trendStrip .trend-card-chart .trend-spark {
+  height: 30px;
+}
+
+.wall #trendStrip .trend-card-context {
+  font-size: 11px;
+}
+
+.wall #trendStrip .trend-card-window {
+  font-size: 10.5px;
+}
+
+@media (min-width: 1600px) and (min-height: 900px) {
+  .wall #trendStrip .trend-grid {
+    max-height: 105px;
+  }
+
+  .wall #trendStrip .trend-card {
+    height: 105px;
+    padding: 12px 20px;
+    column-gap: 18px;
+  }
+
+  .wall #trendStrip .trend-card:first-child {
+    padding-left: 0;
+  }
+
+  .wall #trendStrip .trend-card:last-child {
+    padding-right: 0;
+  }
+
+  .wall #trendStrip .trend-card + .trend-card::before {
+    top: 14px;
+    bottom: 14px;
+  }
+
+  .wall #trendStrip .trend-card-copy {
+    gap: 2px;
+  }
+
+  .wall #trendStrip .trend-card-head {
+    gap: 8px;
+  }
+
+  .wall #trendStrip .trend-card-metric {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .wall #trendStrip .trend-card-id {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .wall #trendStrip .trend-card-value {
+    font-size: 34px;
+    line-height: 1.05;
+  }
+
+  .wall #trendStrip .trend-card-unit {
+    font-size: 14.5px;
+  }
+
+  .wall #trendStrip .trend-card-state {
+    font-size: 12.5px;
+  }
+
+  .wall #trendStrip .trend-card-foot {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .wall #trendStrip .trend-card-time time {
+    font-size: 12px;
+  }
+
+  .wall #trendStrip .trend-card-chart .trend-spark {
+    height: 46px;
+  }
+
+  .wall #trendStrip .trend-card-context {
+    font-size: 12px;
+  }
+
+  .wall #trendStrip .trend-card-window {
+    font-size: 12px;
+  }
+}
+
+/* Keep the ID beside the signal on short rows without shrinking its text. */
+@container (max-width: 1140px) {
+  #trendStrip .trend-card {
+    grid-template-columns: minmax(0, 1fr) minmax(76px, 26%);
+    column-gap: 10px;
+    padding-inline: 12px;
+  }
+  #trendStrip .trend-card-head {
+    gap: 6px;
+  }
+  #trendStrip .trend-card:first-child {padding-left: 0}
+  #trendStrip .trend-card:last-child {padding-right: 0}
+}
+@container (max-width: 940px) {
+  #trendStrip .trend-grid {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #trendStrip .trend-card {
+    flex: 0 0 min(270px, 92cqw);
+    scroll-snap-align: start;
+  }
+
+  #trendStrip .trend-card:last-child {
+    padding-right: 20px;
+  }
+
+  .wall #trendStrip .trend-card:last-child {
+    padding-right: 16px;
+  }
+
+  #trendStrip .trend-card + .trend-card::before {
+    top: 12px;
+    bottom: 12px;
+  }
+}
+
+@container (max-width: 460px) {
+  #trendStrip .trend-card {
+    padding-block: 12px;
+  }
+
+  #trendStrip .trend-card:last-child {
+    padding-right: 16px;
+  }
+
+  #trendStrip .trend-card-chart .trend-spark {
+    height: 38px;
+  }
+}
+
+/* Device detail trends */
+.detail-body .trend-details {
+  margin-top: 24px;
+  min-width: 0;
+}
+
+.detail-body .trend-details .trend-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.detail-body .trend-details .trend-section-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -.01em;
+}
+
+.trend-previous-tag,
+.trend-state-tag {
+  display: inline-flex;
+  align-items: center;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--tone, var(--accent));
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.trend-section-note {
+  margin: 0 0 10px;
+  padding: 0;
+  color: var(--secondary);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.trend-section-note time {
+  color: var(--secondary);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-series-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.trend-series {
+  min-width: 0;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.trend-series:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.trend-series-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.trend-series-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.trend-series-title h4 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.trend-series-latest {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trend-series-kind {
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.trend-series-value {
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-series-value small {
+  margin-left: 4px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+
+.trend-series-list.is-previous .trend-series-value,
+.trend-series-list.is-previous .trend-series-kind {
+  color: var(--muted);
+}
+
+.trend-series .trend-spark {
+  height: 64px;
+  margin: 10px 0 6px;
+}
+
+.trend-series-list[data-state="warning"] .trend-spark-line,
+.trend-series-list[data-state="warning"] .trend-spark-dot {
+  stroke: var(--warning);
+}
+
+.trend-series-list[data-state="fault"] .trend-spark-line,
+.trend-series-list[data-state="fault"] .trend-spark-dot {
+  stroke: var(--fault);
+}
+
+.trend-series-list.is-previous .trend-spark-line,
+.trend-series-list.is-previous .trend-spark-dot {
+  stroke: var(--muted);
+  opacity: .72;
+}
+
+.trend-series-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.trend-series-facts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.trend-series-facts > div:nth-child(2) {
+  justify-content: flex-end;
+}
+
+.trend-series-facts > div:nth-child(n+3) {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+}
+
+.trend-series-facts dt {
+  flex: none;
+  color: var(--muted);
+  font-weight: 550;
+  word-break: keep-all;
+}
+
+.trend-series-facts dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.trend-series-facts time {
+  color: var(--secondary);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.trend-series-note {
+  margin: 6px 0 0;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+body.paused .trend-details .trend-spark-line,
+body.paused .trend-details .trend-spark-dot {
+  opacity: .45;
+}
+
+body.paused .trend-details .trend-series-value {
+  color: var(--secondary);
+}
+
+@media (max-width: 420px) {
+  .trend-series {
+    padding: 12px 0;
+  }
+
+  .trend-series-head {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .trend-series-latest {
+    flex: 0 1 auto;
+  }
+
+  .trend-series-facts time {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #trendStrip .trend-card {
+    transition: none;
+  }
+}

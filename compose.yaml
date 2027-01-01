@@ -1,0 +1,12 @@
+services:
+  plc-monitor:
+    image: plc-monitor:local
+    pull_policy: never
+    build: .
+    ports:
+      - "127.0.0.1:${PLC_PORT:-8090}:8090"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

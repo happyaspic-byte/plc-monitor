@@ -1,0 +1,34 @@
+#drawing.is-3d {overflow:hidden; touch-action:none; cursor:default; isolation:isolate}
+#drawing.is-3d canvas {
+  display:block; position:absolute; inset:0; width:100%; height:100%; cursor:grab;
+  background:radial-gradient(ellipse 46% 34% at 50% 72%,#26385326,transparent);
+}
+#drawing.is-3d canvas:active {cursor:grabbing}
+#drawing.is-3d canvas.pickable {cursor:pointer}
+:root[data-theme=dark] #drawing.is-3d canvas {background:radial-gradient(ellipse 47% 42% at 50% 56%,#03091899,transparent)}
+#drawing.is-3d + .map-foot #zoomReset {font-family:var(--font); font-weight:600; width:auto; padding-inline:8px}
+#topView {gap:5px; padding-inline:7px; margin-left:auto}
+#viewNotice {padding:5px 18px; font-size:13px; line-height:1.35; color:var(--secondary)}
+#twin:disabled {cursor:not-allowed}
+#layout:has(#topView:not([hidden])) .panel-head {flex-wrap:wrap}
+@media (min-width:701px) and (max-width:1200px) {
+  #layout .switch button {padding-inline:8px}
+  #layout #siteSetup span {display:none}
+  .map-foot {flex-wrap:wrap}
+}
+@media (max-width:700px) {
+  #layout .switch {gap:0}
+  #layout .switch button {padding-inline:7px}
+  #drawing.is-3d {aspect-ratio:1.12; min-height:264px}
+  #topView {margin-left:0; padding-inline:4px; font-size:12px}
+  #topView .icon {display:none}
+  #drawing.is-3d + .map-foot #zoomReset {padding-inline:4px; font-size:12px}
+  #layout .map-foot .icon-btn {width:31px}
+  #viewNotice {font-size:12px; padding:5px 10px}
+}
+@media (max-width:410px) {
+  #layout .panel-head .icon-btn {width:30px}
+  #layout .panel-head .subtle {font-size:11px; margin-left:2px}
+  #layout .switch button {padding-inline:5px}
+  #layout .map-foot #jump {gap:2px; padding-inline:2px}
+}

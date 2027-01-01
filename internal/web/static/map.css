@@ -1,0 +1,147 @@
+/* Axonometric model. Colors encode a material and a consistent light from
+   the upper left; severity is reserved for machines and their callouts. */
+.iso {
+  --floor-back:#cad4e0; --floor-front:#f2f5f8;
+  --metal:#96a8ba; --metal-top:#e8eff5; --metal-side:#61768c;
+  --frame:#607e9c; --frame-top:#b4c8dd; --frame-side:#415d7a;
+  --blue:#3f73a9; --cap-blue:#90badf; --edge-blue:#2d5179;
+  --ink-blue:#253d56; --shadow:#21364f;
+  --signal:#e2253e;
+}
+:root[data-theme=dark] .iso {
+  --floor-back:#233044; --floor-front:#34465d;
+  --metal:#718daa; --metal-top:#c5d7ea; --metal-side:#4a637e;
+  --frame:#6b88a8; --frame-top:#a5bbd0; --frame-side:#3e5471;
+  --blue:#699cce; --cap-blue:#afd1f6; --edge-blue:#4577b8;
+  --ink-blue:#15243a; --shadow:#050c16;
+  --signal:#ff5365;
+}
+/* Reused SVG parts render inside <use> shadow trees. Match their own
+   classes and inherit the material tokens instead of matching ancestors. */
+path.cap {fill:var(--top); stroke:#fff; stroke-opacity:.22; stroke-width:.55; stroke-linejoin:round}
+path.west {fill:var(--face)}
+path.east {fill:var(--side)}
+.iso .foundation {--top:url(#slab); --face:#c3d0e0; --side:#9db0c6}
+:root[data-theme=dark] .iso .foundation {--face:#223145; --side:#1a2534}
+.iso .ground-shadow {fill:var(--shadow); opacity:.25; filter:url(#ground-blur)}
+.iso .shadow {fill:var(--shadow); opacity:.33; filter:url(#contact); pointer-events:none}
+.iso .rack .shadow {opacity:.46}
+.iso .rail-tie {fill:var(--metal-side); opacity:.7}
+.iso .lane {fill:var(--shadow); opacity:.065}
+.iso .seam {stroke:var(--shadow); stroke-width:.6; opacity:.16}
+.iso .paint {stroke:var(--metal-side); opacity:.65; stroke-width:1.5; stroke-dasharray:18 5}
+.iso .direction {fill:var(--metal-side); opacity:.65}
+g.steel {--face:url(#steel-face); --side:var(--metal-side); --top:url(#brushed)}
+.iso .beam {--face:var(--frame); --side:var(--frame-side); --top:var(--frame-top)}
+g.iron {--face:var(--ink-blue); --side:#1a3049; --top:#526779}
+.iso .recess {--face:#74899f; --side:url(#bay-recess); --top:var(--metal)}
+g.bin {--face:var(--bin-face,#afc2d3); --side:var(--bin-side,#839db5); --top:var(--bin-top,#e4edf4)}
+.iso .load-1 {--bin-face:#d6e1eb; --bin-side:#b4c6d4; --bin-top:#f4f7fa}
+.iso .load-2 {--bin-face:#99b5d2; --bin-side:#6087aa; --bin-top:#c0d5e8}
+/* Kraft cartons and timber skids contrast with reusable steel-blue totes. */
+g.stock {--face:#c6ac89; --side:#a68c71; --top:#eadbc5}
+g.pallet {--face:#907857; --side:#695341; --top:#c9a474}
+path.ticket {stroke:#fff; stroke-width:2.4; stroke-opacity:.72}
+path.tape {fill:#fff; opacity:.6}
+.iso .brace {stroke:var(--frame-side); stroke-width:1.6}
+.iso .rack-no {font:bold 14px var(--mono); fill:#fff; letter-spacing:.01em}
+.iso .rack .plate {--face:var(--ink-blue); --top:var(--metal-top); --side:var(--metal-side)}
+.iso .shell {--face:var(--metal-top); --side:url(#steel-face); --top:var(--metal-top)}
+.iso .vent {stroke:var(--frame-side); stroke-width:1.2}
+g.roller {--top:url(#roller-sheen); --side:var(--metal-side); --face:var(--metal)}
+g.lamp {--face:var(--pilot,#daeafd); --top:var(--pilot,var(--metal-top)); --side:var(--pilot,var(--frame))}
+.iso .machine {--paint:var(--blue); --roof:var(--cap-blue); --edge:var(--edge-blue)}
+g.body {--face:var(--paint); --top:var(--roof); --side:var(--edge)}
+.iso .machine:is([data-state=offline],[data-state=warning],[data-state=stale]) {
+  --pilot:var(--tone); --paint:color-mix(in srgb,var(--tone) 60%,var(--metal));
+  --roof:color-mix(in srgb,var(--tone) 40%,var(--metal-top)); --edge:color-mix(in srgb,var(--tone) 55%,var(--ink-blue));
+}
+/* Trace the actual machine, leaving roller and load materials intact. */
+.iso .fault-edge {fill:none; stroke:none; pointer-events:none; stroke-linejoin:round; stroke-linecap:round}
+.iso .machine[data-state=fault] {--pilot:var(--signal)}
+.iso .machine[data-state=fault] .fault-edge {stroke:var(--signal); stroke-width:2.6}
+.iso .machine[data-state=fault].is-linked .fault-edge {stroke-width:3.6}
+.iso .machine[data-pos-state=previous] {opacity:.72}
+.iso .machine.is-linked:not([data-state=fault]) {filter:drop-shadow(0 1px 2px var(--accent))}
+.iso .machine.is-linked:is([data-state=normal],[data-state=unknown]) {--paint:var(--accent); --roof:#90bdff; --edge:#2059ab}
+.iso .travel {fill:none; stroke:var(--accent); stroke-width:4; opacity:0}
+@media (prefers-reduced-motion:no-preference) {
+  .iso .machine.in-motion .travel {animation:travel 1.3s linear}
+  @keyframes travel {0% {opacity:0} 20%,80% {opacity:1} 100% {transform:translateX(55px); opacity:0}}
+}
+/* The reconnect banner takes precedence over any live position. */
+.paused .iso .machine[data-pos-kind] {opacity:.4}
+.paused .iso .travel {animation:none!important}
+
+/* Logical view and user-supplied plans use the same pin interaction. */
+.tree .bp-bg,.tree .zone-head {fill:var(--raised)}
+.tree .grid-node {fill:var(--line)}
+.tree :is(.grid-minor,.grid-major,.zone-rule,.zone-tick) {stroke:var(--line); fill:none}
+.tree .bp-grid {opacity:.35}
+.tree .bp-frame,.tree .bp-frame-inner {fill:none}
+.tree .zone-shell {fill:var(--panel); stroke:var(--line)}
+.tree .zone-name {font-weight:650; fill:var(--ink)}
+.tree :is(.zone-meta,.zone-index) {font-size:13px; fill:var(--muted)}
+.tree .topo-edge {stroke:var(--strong-line); stroke-width:1.5}
+.tree .topo-junction {fill:var(--muted)}
+.map .pin {cursor:pointer; outline:none}
+.pin-hit {fill:transparent}
+.pin-focus {fill:none; stroke:var(--focus); stroke-width:2; opacity:0}
+.pin-body {fill:var(--panel); stroke:var(--strong-line); stroke-width:1}
+.pin-id {fill:var(--ink); font:650 13.5px var(--mono); pointer-events:none}
+.pin-icon {color:var(--tone); fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; pointer-events:none}
+.pin-icon .si {display:none}
+.pin[data-state=normal] .si-normal,.pin[data-state=warning] .si-warning,.pin[data-state=fault] .si-fault,
+.pin[data-state=offline] .si-offline,.pin[data-state=unknown] .si-unknown,.pin[data-state=stale] .si-stale {display:inline}
+.pin[data-state=fault] .pin-body {fill:#d92641; stroke:#d92641}
+.pin[data-state=fault] .pin-id {fill:white}
+.pin[data-state=fault] .pin-icon {color:white}
+.pin:is(.is-linked,.is-target,:focus-visible) .pin-focus {opacity:1}
+.iso .pin-body {filter:drop-shadow(0 2px 2px #182a4520)}
+.leader {pointer-events:none}
+.leader line {stroke:var(--tone); stroke-width:1.55; stroke-linecap:round}
+.leader circle {fill:var(--tone); stroke:#fff; stroke-width:1.5}
+.iso .pin[data-state=fault] .leader line {stroke:var(--signal); stroke-width:2}
+.iso .pin[data-state=fault] .leader circle {r:5.5; stroke-width:2; fill:var(--signal)}
+.iso .pin:is([data-state=offline],[data-state=warning]) .pin-body {stroke:var(--tone)}
+.iso .pin[data-state=offline] .pin-id {fill:var(--offline)}
+/* Match the leading alarm; hovering or focusing another fault takes precedence.
+   The underlying pin keeps its bounds for scroll-to-equipment and keyboard use. */
+.iso.labels .note-offset {transform:none}
+@media (min-width:701px) {
+  .iso .note-offset {transform:none}
+}
+.iso .fault-note {overflow:visible; filter:drop-shadow(0 3px 5px #17264029)}
+.iso .pin[data-state=fault].is-linked,
+.iso:not(:has(.pin[data-state=fault].is-linked)) .primary-fault:not(.is-dim) {
+  --note-display:block; --tag-opacity:0;
+}
+.iso .pin .fault-note {display:var(--note-display,none); transform:scale(1.13)}
+.iso .pin .tag {opacity:var(--tag-opacity,1); transform:scale(1.15)}
+.fault-card {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; height:100%; padding:5px 10px;
+  background:var(--panel); border-radius:9px; color:var(--ink); align-items:center;
+  font:600 14px/1.2 var(--font); letter-spacing:-.015em;
+}
+.fault-card b {font:700 16px/1 var(--mono); color:var(--fault); letter-spacing:0}
+.fault-card span {color:var(--fault); font-size:13px; font-weight:700}
+.fault-card strong {min-width:0; font-size:16px; grid-column:1 / -1; white-space:nowrap; text-overflow:ellipsis; overflow:hidden}
+.paused .fault-card span::before {content:'이전 '}
+.iso .pin:is(:focus-visible,.is-target) .fault-card {outline:2px solid var(--focus); outline-offset:2px}
+.iso.labels .pin .fault-note {transform:scale(1.05)}
+:root[data-theme=dark] .fault-card {background:#283649; border:1px solid #6d7d94}
+.iso .pin:not([data-state]),.iso:not(.labels) .pin:is([data-state=normal],[data-state=unknown]):not(:focus-visible,.is-linked,.is-target,.is-match) {opacity:0; pointer-events:none}
+.map :is(.pin,.machine).is-dim:not(:focus,.is-linked,.is-target) {opacity:.22}
+.iso.labels .pin .tag {transform:scale(1.08)}
+@media (max-width:700px) {
+  /* When many IDs must fit, use the existing touch/keyboard pan surface. */
+  #drawing:has(.iso.labels) {aspect-ratio:1; cursor:grab}
+  #drawing .iso.labels {width:calc(750px * var(--zoom)); height:calc(max(100%,420px) * var(--zoom))}
+  .iso:not(.labels) .pin .tag {transform:scale(1.5)}
+  .iso:not(.labels) .pin .fault-note {transform:scale(1.56)}
+}
+@media (max-width:515px) {
+  #drawing:is([data-zoom="75"],[data-zoom="100"]) .iso:not(.labels) .pin .tag {transform:scale(2.12)}
+  #drawing:is([data-zoom="75"],[data-zoom="100"]) .iso:not(.labels) .pin .fault-note {transform:scale(2)}
+}
+.iso .pin:is([data-state=normal],[data-state=unknown]).is-linked .leader {--tone:var(--accent)}

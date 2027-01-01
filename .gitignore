@@ -1,0 +1,9 @@
+/bin/
+/plc-monitor
+/plc-monitor.exe
+*.jsonl
+/observations/
+.env
+.env.*
+/.agents/
+node_modules/

@@ -1,0 +1,10 @@
+**
+!go.mod
+!cmd/plc-monitor/*.go
+!internal/*/*.go
+!internal/web/static/*.js
+!internal/web/static/*.css
+!internal/web/static/*.html
+!internal/web/static/*.svg
+!internal/web/static/*.glb
+**/*_test.go

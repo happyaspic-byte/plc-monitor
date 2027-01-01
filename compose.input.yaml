@@ -1,0 +1,10 @@
+services:
+  plc-monitor:
+    command: ["-input", "/input/observations.jsonl", "-stale-after", "${PLC_STALE_AFTER:-1m}"]
+    volumes:
+      - type: bind
+        source: ${PLC_INPUT_DIR:-./observations}
+        target: /input
+        read_only: true
+        bind:
+          create_host_path: false
