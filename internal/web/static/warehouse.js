@@ -1,44 +1,15 @@
 // Procedural warehouse environment (slab, racks, pallet stacks, rails, floor
-// markings) plus machine assets imported from machines.glb. Units and placement
-// follow plan.js: SVG (x, y, z) -> world (x - 210, z, y - 194).
+// markings) plus Blender equipment and guards imported from machines.glb.
+// Floor plan (x, y, z) -> world (x - 210, z, y - 194).
 // Geometry only: no camera, lights, renderer, loader, input handlers, or motion.
 import * as THREE from './three.min.js';
+import {MACHINE_SPECS} from './machine-layout.js';
 
 const FLOOR_W = 420;
 const FLOOR_D = 388;
-const LABEL_HEIGHTS = {stc: 107, rgv: 18, plc: 50, gtr: 46, cnv: 21, bar: 52};
 const ACCENT_MATERIAL = 'machine-accent';
 // Attenuate diffuse light in linear space. Opaque parts still occlude normally.
 const DIM_LIGHT = 0.48;
-// World placements stay in the runtime so machines.glb is a reusable local
-// asset pack authored around each machine root origin.
-const MACHINE_SPECS = [
-  ...Array.from({length: 4}, (_, i) => ({
-    id: `STC-0${i + 1}`,
-    x: (62 + i * 76) - 210,
-    z: (170 - i * 28) - 194,
-    anchorY: LABEL_HEIGHTS.stc,
-    fork: true,
-  })),
-  ...Array.from({length: 2}, (_, i) => ({
-    id: `RGV-0${i + 1}`,
-    x: (94 + i * 177) - 210,
-    z: 251 - 194,
-    anchorY: LABEL_HEIGHTS.rgv,
-  })),
-  ...Array.from({length: 2}, (_, i) => ({
-    id: `PLC-0${i + 1}`,
-    x: 390 - 210,
-    z: (58 + i * 65) - 194,
-    anchorY: LABEL_HEIGHTS.plc,
-  })),
-  {id: 'GTR-01', x: 211.5 - 210, z: 291 - 194, anchorY: LABEL_HEIGHTS.gtr},
-  {id: 'CNV-01', x: 62 - 210, z: 335.5 - 194, anchorY: LABEL_HEIGHTS.cnv, belt: true},
-  {id: 'CNV-02', x: 164 - 210, z: 335.5 - 194, anchorY: LABEL_HEIGHTS.cnv, belt: true},
-  {id: 'CNV-03', x: 265 - 210, z: 335.5 - 194, anchorY: LABEL_HEIGHTS.cnv, belt: true},
-  {id: 'CNV-04', x: 362.5 - 210, z: 335.5 - 194, anchorY: LABEL_HEIGHTS.cnv, belt: true},
-  {id: 'BAR-01', x: 112.5 - 210, z: 336 - 194, anchorY: LABEL_HEIGHTS.bar},
-];
 
 // ---------------------------------------------------------------------------
 // Batched geometry helpers. Everything is merged per material so each machine
@@ -965,22 +936,6 @@ export function warehouse(scene, machines) {
   }
 
   const assets = new Map();
-  const sharedMaterials = new Map(Object.values(mats).map(m => [m.name, m]));
-
-  // Gather every loader-owned material/texture before rebinding so they can
-  // be disposed once primitives point at the shared environment materials.
-  const loadedMaterials = new Set();
-  const loadedTextures = new Set();
-  machines.traverse(node => {
-    if (!node.isMesh || !node.material) return;
-    for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-      if (!material || loadedMaterials.has(material)) continue;
-      loadedMaterials.add(material);
-      for (const value of Object.values(material)) {
-        if (value && value.isTexture) loadedTextures.add(value);
-      }
-    }
-  });
 
   const imported = [];
   for (const spec of MACHINE_SPECS) {
@@ -993,15 +948,13 @@ export function warehouse(scene, machines) {
     imported.push({spec, group, fork, belt});
   }
 
-  // Equipment gets its own material copies so one machine can dim without
-  // touching the static environment or neighboring machines.
-  function remapMaterial(material, id, accent, local) {
-    const name = material?.name;
-    if (name === ACCENT_MATERIAL) return accent;
-    const shared = sharedMaterials.get(name);
-    if (!shared) throw new Error(`machines.glb material "${name || '(unnamed)'}" on ${id} has no shared environment material`);
-    if (!local.has(shared)) local.set(shared, shared.clone());
-    return local.get(shared);
+  // Imported materials keep their authored PBR data, vertex colors and
+  // texture references. Machines only get local copies so dimming stays
+  // isolated; shared textures stay live until scene disposal.
+  function localMaterial(material, accent, local) {
+    if (material?.name === ACCENT_MATERIAL) return accent;
+    if (!local.has(material)) local.set(material, material.clone());
+    return local.get(material);
   }
 
   for (const {spec, group, fork, belt} of imported) {
@@ -1011,8 +964,8 @@ export function warehouse(scene, machines) {
     group.traverse(node => {
       if (!node.isMesh || !node.material) return;
       node.material = Array.isArray(node.material)
-        ? node.material.map(material => remapMaterial(material, id, accent, materials))
-        : remapMaterial(node.material, id, accent, materials);
+        ? node.material.map(material => localMaterial(material, accent, materials))
+        : localMaterial(node.material, accent, materials);
       node.castShadow = true;
       node.receiveShadow = true;
     });
@@ -1039,9 +992,16 @@ export function warehouse(scene, machines) {
     assets.set(id, entry);
   }
 
-  // Parsed materials are replaced above; drop their loader-owned resources.
-  for (const texture of loadedTextures) texture.dispose();
-  for (const material of loadedMaterials) material.dispose();
+  const guards = machines.children.find(node => node.name === 'safety-guards');
+  if (guards) {
+    guards.traverse(node => {
+      if (!node.isMesh) return;
+      node.castShadow = true;
+      node.receiveShadow = true;
+    });
+    guards.userData.warehouseStatic = true;
+    root.add(guards);
+  }
 
   scene.add(root);
 
@@ -1066,7 +1026,6 @@ export function warehouse(scene, machines) {
       floorTexture.needsUpdate = true;
     }
     for (const [key, material] of Object.entries(mats)) applyPalette(material, key, palette);
-    for (const entry of assets.values()) shade(entry);
     currentDark = dark;
   }
 
@@ -1074,8 +1033,6 @@ export function warehouse(scene, machines) {
     for (const [base, local] of entry.materials) {
       local.color.copy(base.color);
       if (entry.dimmed) local.color.multiplyScalar(DIM_LIGHT);
-      local.emissive.copy(base.emissive);
-      local.emissiveIntensity = base.emissiveIntensity;
     }
   }
 

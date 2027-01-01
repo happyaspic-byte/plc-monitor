@@ -1,13 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {GLTFLoader, Scene} from '../internal/web/static/three.min.js';
+import * as THREE from '../internal/web/static/three.min.js';
 import {warehouse} from '../internal/web/static/warehouse.js';
 
+async function loadModels() {
+  const path = process.env.PLC_MODEL_FILE || new URL('../internal/web/static/machines.glb',import.meta.url);
+  const glb = await readFile(path);
+  const data = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
+  return (await new THREE.GLTFLoader().parseAsync(data, '')).scene;
+}
+
 test('embedded models retain independent alarms and movable parts after loading', async () => {
-  const glb = await readFile(new URL('../internal/web/static/machines.glb',import.meta.url));
-  const {scene:models} = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'');
-  const scene = new Scene();
+  const models = await loadModels();
+  const scene = new THREE.Scene();
   const {assets,theme} = warehouse(scene,models);
   assert.deepEqual([...assets.keys()].sort(), ['BAR-01','CNV-01','CNV-02','CNV-03','CNV-04','GTR-01',
     'PLC-01','PLC-02','RGV-01','RGV-02','STC-01','STC-02','STC-03','STC-04']);
@@ -23,6 +29,15 @@ test('embedded models retain independent alarms and movable parts after loading'
     assert.equal(asset.accent.color.getHex(),id === 'CNV-02' ? 0xec2847 : colors.get(id));
     if (id.startsWith('CNV-')) assert.equal(asset.belt.visible,false);
   }
+  // Blender's Z-up import/export must leave the runtime's Y-up lift axis intact.
+  assert.equal(crane.fork.position.y, 14);
+  const mast = new THREE.Box3().setFromObject(crane.group);
+  assert.ok(mast.max.y > 100 && mast.max.y < 110, 'crane height in warehouse units');
+  const guard = scene.getObjectByName('safety-guards');
+  assert.equal(guard.parent, scene.getObjectByName('warehouse'));
+  assert.equal(assets.has('safety-guards'), false);
+  const fence = new THREE.Box3().setFromObject(guard);
+  assert.ok(Math.abs(fence.min.y) < 0.1 && fence.max.y < 20, 'upright guards rest on the floor');
   const oldZ = crane.group.position.z;
   crane.group.position.z -= 5;
   scene.updateMatrixWorld();
@@ -31,9 +46,8 @@ test('embedded models retain independent alarms and movable parts after loading'
 });
 
 test('per-asset dimming isolates materials and restores without touching shared surfaces', async () => {
-  const glb = await readFile(new URL('../internal/web/static/machines.glb',import.meta.url));
-  const {scene:models} = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'');
-  const scene = new Scene();
+  const models = await loadModels();
+  const scene = new THREE.Scene();
   const {assets,theme,setDim} = warehouse(scene,models);
   const materialsOf = asset => {
     const set = new Set();
@@ -70,4 +84,38 @@ test('per-asset dimming isolates materials and restores without touching shared 
   assert.ok(steel.color.equals(other.color), 'restore current palette, not the previous theme');
   theme(false);
   assert.ok(steel.color.equals(original));
+});
+
+test('authored finishes survive selection and theme changes without early texture disposal', async () => {
+  const models = await loadModels();
+  const conveyor = models.getObjectByName('CNV-02');
+  const body = conveyor.getObjectByProperty('name', 'CNV-02-painted-blue-steel');
+  assert.ok(body.material.vertexColors && body.geometry.hasAttribute('color'), 'baked occlusion is active');
+  const occlusion = body.geometry.getAttribute('color');
+  let min = 1, max = 0;
+  for (let i = 0; i < occlusion.count; ++i) {
+    min = Math.min(min, occlusion.getX(i));
+    max = Math.max(max, occlusion.getX(i));
+  }
+  assert.ok(min < max && min > 0, 'contacts have shading without blacking out the frame');
+  const normalMap = new THREE.Texture();
+  let disposed = false;
+  normalMap.addEventListener('dispose', () => { disposed = true; });
+  body.material = new THREE.MeshPhysicalMaterial({
+    name: 'custom-coating', color: 0x39668a, roughness: 0.31, metalness: 0.12,
+    clearcoat: 0.6, normalMap, vertexColors: true,
+  });
+  const color = body.material.color.clone();
+  const {theme, setDim} = warehouse(new THREE.Scene(), models);
+  setDim('CNV-02', true);
+  theme(true);
+  assert.ok(body.material.color.r < color.r);
+  setDim('CNV-02', false);
+  assert.ok(body.material.color.equals(color));
+  assert.equal(body.material.clearcoat, 0.6);
+  assert.equal(body.material.metalness, 0.12);
+  assert.equal(body.material.roughness, 0.31);
+  assert.equal(body.material.vertexColors, true);
+  assert.equal(body.material.normalMap, normalMap);
+  assert.equal(disposed, false);
 });

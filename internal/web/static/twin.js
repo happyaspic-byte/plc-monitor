@@ -10,7 +10,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // World-space XZ radius around a pinned machine for subtle neighbor dimming.
 const NEARBY_RADIUS2 = 120 * 120;
 
-// Embedded, texture-free GLB only. No runtime model or decoder service.
+// Self-contained GLB. Contact shading uses vertex colors, not a second file.
 export async function loadMachines(signal) {
   const response = await fetch('/machines.glb',{signal});
   if (!response.ok) throw new Error(`설비 모델: HTTP ${response.status}`);
@@ -200,6 +200,7 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
     ray.intersectObjects(pickable,false,hits);
     // Respect occlusion. A click on a rack must not select a crane behind it.
     for (let node = hits[0]?.object; node; node = node.parent) {
+      if (node.userData.warehouseStatic) return null;
       if (assets.has(node.userData.id)) return node.userData.id;
     }
     return null;
@@ -262,7 +263,10 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
       if (node.isInstancedMesh) resources.add(node);
       if (!node.material) return;
       for (const material of [].concat(node.material)) {
-        if (material.map) resources.add(material.map);
+        if (!material) continue;
+        for (const value of Object.values(material)) {
+          if (value?.isTexture) resources.add(value);
+        }
         resources.add(material);
       }
     });

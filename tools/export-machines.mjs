@@ -1,13 +1,9 @@
-// Generates internal/web/static/machines.glb, a self-contained GLB 2.0 asset
-// pack for the 14 warehouse machines. No dependencies: geometry is built and
-// serialized directly from the same local CAD dimensions used by the old
-// procedural builders. Coordinates are Y-up warehouse units; machine roots
-// are authored at their local origins (world placement lives in warehouse.js).
-//
-// Usage: node tools/export-machines.mjs [output.glb]
-import {writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import {resolve} from 'node:path';
+// Base CAD geometry for `make models`. The Blender pass adds equipment details,
+// finishes and occlusion before publication. Local Y-up units, with roots
+// positioned on the same floor plan as the browser for editing in Blender.
+import {mkdirSync, writeFileSync} from 'node:fs';
+import {dirname, resolve} from 'node:path';
+import {MACHINE_SPECS} from '../internal/web/static/machine-layout.js';
 
 const ACCENT = 'machine-accent';
 const mats = Object.freeze({
@@ -26,10 +22,7 @@ const mats = Object.freeze({
   screen: 'hmi-glass',
 });
 
-// Names match the runtime environment materials in warehouse.js so the
-// importer can rebind every primitive to the shared environment material.
-// machine-accent is one shared glTF material; warehouse.js resolves it to a
-// separate accent material per machine id.
+// Only machine-accent is replaced at runtime, per machine ID.
 const MATERIAL_SPECS = [
   ['painted-blue-steel', {color: 0x4d7396, roughness: 0.42, metalness: 0.48}],
   ['deep-blue-steel', {color: 0x2d4a65, roughness: 0.46, metalness: 0.5}],
@@ -1214,6 +1207,8 @@ function pushMeshNodes(parentChildren, parentName, builder) {
 
 function addMachineRoot(machine) {
   const index = nodes.length;
+  const {x, z} = MACHINE_SPECS.find(spec => spec.id === machine.name);
+  machine.translation = [x, 0, z];
   nodes.push(machine);
   rootNodes.push(index);
 }
@@ -1308,10 +1303,10 @@ for (let i = 0; i < 2; i++) {
 
 // CNV-01..04 (body, belt arrows, two instances of shared beacon meshes)
 const conveyors = [
-  {id: 'CNV-01', centerX: 62, length: 100, load: true, variant: 0, seed: 1},
-  {id: 'CNV-02', centerX: 164, length: 94, load: false, variant: 0, seed: 2},
-  {id: 'CNV-03', centerX: 265, length: 94, load: true, variant: 1, seed: 4},
-  {id: 'CNV-04', centerX: 362.5, length: 89, load: true, variant: 2, seed: 3},
+  {id: 'CNV-01', length: 100, load: true, variant: 0, seed: 1},
+  {id: 'CNV-02', length: 94, load: false, variant: 0, seed: 2},
+  {id: 'CNV-03', length: 94, load: true, variant: 1, seed: 4},
+  {id: 'CNV-04', length: 89, load: true, variant: 2, seed: 3},
 ];
 for (const def of conveyors) {
   const id = def.id;
@@ -1499,9 +1494,8 @@ glb.writeUInt32LE(binChunk.length, binHeader);
 glb.writeUInt32LE(0x004e4942, binHeader + 4); // 'BIN\0'
 binChunk.copy(glb, binHeader + 8);
 
-const outputPath = process.argv[2]
-  ? resolve(process.cwd(), process.argv[2])
-  : fileURLToPath(new URL('../internal/web/static/machines.glb', import.meta.url));
+const outputPath = resolve(process.argv[2] || 'bin/machines-base.glb');
+mkdirSync(dirname(outputPath), {recursive: true});
 writeFileSync(outputPath, glb);
 
 let triangles = 0, vertices = 0;
