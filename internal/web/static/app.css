@@ -121,6 +121,7 @@ h3 {font-size:15px; margin:24px 0 12px}
 #drawing[data-zoom="200"] {--zoom:2}
 .map {display:block; position:absolute; width:calc(100% * var(--zoom)); height:calc(100% * var(--zoom)); inset:0; margin:auto}
 .map-foot {display:flex; min-height:54px; padding:4px 15px 12px; gap:3px}
+.map-actions,#cameraTools {display:contents}
 #locator {margin-left:10px; margin-right:auto; color:var(--secondary); font-size:13px; line-height:1.4}
 .map-foot button {font:550 13px var(--font); height:34px; border-radius:6px; color:var(--secondary)}
 .map-foot button:not(:disabled):hover {color:var(--accent); background:var(--panel)}

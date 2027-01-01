@@ -29,3 +29,45 @@ test('embedded models retain independent alarms and movable parts after loading'
   assert.equal(crane.anchor.matrixWorld.elements[14],oldZ-5);
   assert.equal(crane.fork.matrixWorld.elements[14],oldZ-5);
 });
+
+test('per-asset dimming isolates materials and restores without touching shared surfaces', async () => {
+  const glb = await readFile(new URL('../internal/web/static/machines.glb',import.meta.url));
+  const {scene:models} = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'');
+  const scene = new Scene();
+  const {assets,theme,setDim} = warehouse(scene,models);
+  const materialsOf = asset => {
+    const set = new Set();
+    asset.group.traverse(node => {
+      if (!node.isMesh) return;
+      for (const material of [].concat(node.material)) {
+        if (material !== asset.accent) set.add(material);
+      }
+    });
+    return set;
+  };
+  const conveyor = assets.get('CNV-02');
+  const crane = assets.get('STC-01');
+  const conveyorMaterials = materialsOf(conveyor);
+  const craneMaterials = materialsOf(crane);
+  const steel = [...conveyorMaterials].find(material => material.name === 'painted-blue-steel');
+  assert.ok(steel, 'conveyor uses painted steel');
+  assert.ok([...conveyorMaterials].every(material => !craneMaterials.has(material)), 'equipment materials are not shared across assets');
+  const floor = scene.getObjectByName('floor');
+  const floorLight = floor.material.color.getHex();
+  const original = steel.color.clone();
+  const indicator = conveyor.accent.color.getHex();
+  const other = [...craneMaterials].find(m => m.name === steel.name);
+  setDim('CNV-02',true);
+  assert.ok(steel.color.r < original.r && steel.color.r > 0);
+  assert.equal(steel.transparent,false, 'no see-through parts');
+  assert.ok(other.color.equals(original));
+  assert.equal(conveyor.accent.color.getHex(), indicator);
+  assert.equal(floor.material.color.getHex(),floorLight);
+
+  theme(true);
+  assert.ok(steel.color.r < other.color.r, 'keep dimming after theme change');
+  setDim('CNV-02',false);
+  assert.ok(steel.color.equals(other.color), 'restore current palette, not the previous theme');
+  theme(false);
+  assert.ok(steel.color.equals(original));
+});

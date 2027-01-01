@@ -7,6 +7,8 @@ import {readPosition, beltMoving} from './drawing.js';
 
 const colors = {warning:0xe48d19, fault:0xec2847, offline:0x8c63d6, stale:0x7593ad, unknown:0x8090a2};
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// World-space XZ radius around a pinned machine for subtle neighbor dimming.
+const NEARBY_RADIUS2 = 120 * 120;
 
 // Embedded, texture-free GLB only. No runtime model or decoder service.
 export async function loadMachines(signal) {
@@ -55,7 +57,7 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
     if (item.belt) item.beltOrigin = item.belt.position.x;
   }
   let disposed = false, frame = 0, width = 0, height = 0;
-  let devices, primary, linked, filter, all, paused, dark, focusPending;
+  let devices, primary, linked, filter, all, paused, dark, focusPending, pinned = null;
   const events = new AbortController();
   const {signal} = events;
   const controls = twinCamera(camera,canvas,invalidate);
@@ -120,8 +122,13 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
   }
   function refresh() {
     if (!devices) return;
+    const origin = assets.get(pinned)?.group.position;
     for (const [id,item] of assets) {
       const device = devices.get(id);
+      // Only move quiet neighbours into the background. A hover never pins.
+      const quiet = device.status === 'normal' || device.status === 'unknown';
+      model.setDim(id, !!origin && quiet && id !== pinned && id !== linked && device.status !== filter &&
+        item.group.position.distanceToSquared(origin) <= NEARBY_RADIUS2);
       const {accent} = item;
       const match = device.status === filter || id === linked;
       const tone = colors[device.status];
@@ -137,12 +144,14 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
     invalidate();
   }
   const neutral = new THREE.Color(0x8593a3);
-  function highlight(id,status,showIDs,stopped) {
-    if (linked === id && filter === status && all === showIDs && paused === stopped) return;
+  function highlight(id,status,showIDs,stopped,target) {
+    const nextPinned = target ?? null;
+    if (linked === id && filter === status && all === showIDs && paused === stopped && pinned === nextPinned) return;
     linked = id;
     filter = status;
     all = showIDs;
     paused = stopped;
+    pinned = nextPinned;
     refresh();
   }
   function update(next, snapshot, alarm, visible) {

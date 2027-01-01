@@ -22,13 +22,17 @@
   <a class="skip" href="#main">본문으로 이동</a>
   <header>
     <div class="header-inner frame">
-      <a href="#overview" class="brand" translate="no"><img src="/logo.svg" width="29" height="31" alt="">PLC Monitor</a>
+      <a href="#overview" class="brand" translate="no" aria-label="PLC Monitor"><img src="/logo.svg" width="29" height="31" alt=""><span>PLC Monitor</span></a>
       <nav aria-label="주 메뉴">
-        <a href="#overview"><i data-icon="dashboard"></i>통합 관제</a>
-        <a href="#devices"><i data-icon="list"></i>설비 목록</a>
-        <a href="#history"><i data-icon="history"></i>알람 이력</a>
+        <a href="#overview" title="통합 관제" aria-label="통합 관제"><i data-icon="dashboard"></i><span>통합 관제</span></a>
+        <a href="#devices" title="설비 목록" aria-label="설비 목록"><i data-icon="list"></i><span>설비 목록</span></a>
+        <a href="#history" title="알람 이력" aria-label="알람 이력"><i data-icon="history"></i><span>알람 이력</span></a>
         <button id="wall" aria-label="관제실 모드" aria-pressed="false"><i data-icon="monitor"></i><span>관제실 모드</span></button>
       </nav>
+      <div id="stageTools" role="group" aria-label="관제 패널">
+        <button id="telemetryToggle" aria-label="신호 추이" title="신호 추이" aria-expanded="false" aria-controls="trendStrip incidentStrip"><i data-icon="signal"></i><span>신호 추이</span></button>
+        <button id="alarmsToggle" title="실시간 알람" aria-labelledby="alarmLabel stageCount" aria-expanded="false" aria-controls="rail"><i data-icon="bell"></i><span id="alarmLabel">알람</span><b id="stageCount" aria-live="polite">0</b></button>
+      </div>
       <div class="tools">
         <span id="connection" role="status">서버 연결 중</span>
         <button id="theme" class="icon-btn" title="밝은 화면으로 전환" aria-label="밝은 화면으로 전환"><i data-icon="sun"></i></button>
@@ -42,20 +46,18 @@
       <div id="linkWarning" hidden>관제 서버와 연결이 끊겨 마지막 화면을 표시합니다. 설비의 통신 상태와는 별개입니다. 자동 재연결 중…</div>
       <div id="inputWarning" hidden></div>
     </div>
-    <div class="page-title">
-      <h1>자동창고</h1>
-      <span id="mode"></span>
-      <span id="lastUpdate"></span>
-      <time id="clock" aria-label="현재 시각"></time>
-      <div id="sourceActions"></div>
-      <div id="stageTools" role="group" aria-label="관제 패널">
-        <button id="telemetryToggle" aria-expanded="false" aria-controls="trendStrip incidentStrip"><i data-icon="signal"></i>신호 추이</button>
-        <button id="alarmsToggle" aria-expanded="false" aria-controls="rail"><i data-icon="bell"></i>알람 <b id="stageCount" aria-live="polite">0</b></button>
+    <div class="status-strip">
+      <div class="page-title">
+        <h1>자동창고</h1>
+        <span id="mode"></span>
+        <span id="lastUpdate"></span>
+        <time id="clock" aria-label="현재 시각"></time>
+        <div id="sourceActions"></div>
       </div>
+      <section id="summary" aria-label="상태별 설비 수"></section>
     </div>
     <div id="loading" role="status">관제 서버에서 상태를 불러오는 중…</div>
     <noscript>이 화면에는 자바스크립트가 필요합니다.</noscript>
-    <section id="summary" aria-label="상태별 설비 수"></section>
     <div id="overview" hidden>
       <section class="panel" id="layout">
         <div class="panel-head">
@@ -65,7 +67,6 @@
             <button id="floor" aria-pressed="true"><i data-icon="layers"></i><span>조감도</span></button>
             <button id="topology" aria-pressed="false"><i data-icon="tree"></i>토폴로지</button>
           </div>
-          <span id="stageHint">드래그로 회전 · 휠로 확대</span>
           <button class="icon-btn" id="showIDs" aria-label="전체 설비 ID 표시" aria-pressed="false" title="전체 설비 ID 표시"><i data-icon="tag"></i></button>
           <button class="icon-btn" id="enlarge" title="배치도 확대" aria-label="배치도 확대"><i data-icon="expand"></i></button>
         </div>
@@ -73,15 +74,20 @@
         <div id="viewNotice" role="status" hidden></div>
         <div id="drawing" tabindex="0" role="region" aria-label="설비 위치 및 관제 상태. 확대 후 드래그하거나 방향키로 이동하세요."></div>
         <div class="map-foot">
-          <button id="siteSetup" title="도면 설정" aria-label="도면 설정" aria-haspopup="dialog"><i data-icon="blueprint"></i><span>도면 설정</span></button>
-          <button id="jump" aria-controls="drawing" hidden><i data-icon="target"></i><span></span></button>
-          <span id="locator"></span>
-          <button class="icon-btn" id="orbitLeft" title="왼쪽으로 회전" aria-label="왼쪽으로 회전"><i data-icon="rotateLeft"></i></button>
-          <button class="icon-btn" id="orbitRight" title="오른쪽으로 회전" aria-label="오른쪽으로 회전"><i data-icon="rotateRight"></i></button>
-          <button id="topView" hidden title="위에서 보기" aria-label="위에서 보기"><i data-icon="plan"></i>평면</button>
-          <button class="icon-btn" id="zoomOut" aria-label="축소" title="축소"><i data-icon="minus"></i></button>
-          <button id="zoomReset" aria-label="배율과 위치 초기화" title="배율과 위치 초기화">100%</button>
-          <button class="icon-btn" id="zoomIn" aria-label="확대" title="확대"><i data-icon="plus"></i></button>
+          <div class="map-actions">
+            <button id="siteSetup" title="도면 설정" aria-label="도면 설정" aria-haspopup="dialog"><i data-icon="blueprint"></i><span>도면 설정</span></button>
+            <button id="jump" aria-controls="drawing" hidden><i data-icon="target"></i><span></span></button>
+            <span id="locator"></span>
+            <span id="stageHint">드래그로 회전 · 휠로 확대</span>
+          </div>
+          <div id="cameraTools" role="group" aria-label="시점 및 배율">
+            <button class="icon-btn" id="orbitLeft" title="왼쪽으로 회전" aria-label="왼쪽으로 회전"><i data-icon="rotateLeft"></i></button>
+            <button class="icon-btn" id="orbitRight" title="오른쪽으로 회전" aria-label="오른쪽으로 회전"><i data-icon="rotateRight"></i></button>
+            <button id="topView" hidden title="위에서 보기" aria-label="위에서 보기"><i data-icon="plan"></i>평면</button>
+            <button class="icon-btn" id="zoomOut" aria-label="축소" title="축소"><i data-icon="minus"></i></button>
+            <button id="zoomReset" aria-label="배율과 위치 초기화" title="배율과 위치 초기화">100%</button>
+            <button class="icon-btn" id="zoomIn" aria-label="확대" title="확대"><i data-icon="plus"></i></button>
+          </div>
         </div>
       </section>
       <section class="panel" id="rail">
@@ -157,6 +163,7 @@
       <p>3D 랙과 화물은 예시이며 실재고가 아닙니다. 위치 관측이 없는 장비는 예시 위치에, 통신두절이나 수집 지연이 있는 장비는 마지막으로 확인한 위치에 표시됩니다.</p>
       <p>빨간 외곽선은 장애, 파란 외곽선은 선택하거나 필터로 강조한 설비입니다. 수집이 중단되면 마지막 장애의 해제 여부는 알람에서 확인하세요.</p>
       <p>3D에서는 알람과 신호 추이를 각각 열고 닫을 수 있습니다. 위치 버튼으로 해당 설비에 접근하고, 좌우 회전 버튼으로 가려진 면을 확인하세요.</p>
+      <p>3D 관제실에서는 5초간 입력이 없으면 조작 버튼이 숨겨집니다. 마우스를 움직이거나 화면을 터치하거나 Tab 키를 누르면 다시 나타납니다.</p>
       <p>조감도에는 알람이 있는 설비 ID가 표시됩니다. 태그 버튼으로 전체 ID를 보거나 설비를 선택해 상세 정보를 확인하세요. 화물과 동선, 관측 위치가 없는 설비의 배치는 예시입니다.</p>
       <p>조감도에는 가장 최근에 발생한 활성 장애의 원인이 표시됩니다. 다른 장애에 마우스를 올리거나 키보드로 선택하면 해당 원인이 표시됩니다. 긴 내용은 설비 상세에서 확인하세요.</p>
       <p>컨베이어의 이송 표시는 새 관측의 <code>이송 속도</code>가 양수일 때만 잠시 나타납니다. 예: <code>0.8 m/s</code>. 표시가 없어도 정지를 뜻하지 않습니다.</p>

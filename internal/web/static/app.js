@@ -64,7 +64,7 @@ function locate(id) {
   const zone = d && custom ? (site.placed(d.id) ? '고정 위치' : '도면 미배치') : d?.zone;
   const retained = d?.lastStatus === 'fault' && (d.status === 'offline' || d.status === 'stale');
   const paused = document.body.classList.contains('paused');
-  twin?.highlight(linked,status,$('showIDs').getAttribute('aria-pressed') === 'true',paused);
+  twin?.highlight(linked,status,$('showIDs').getAttribute('aria-pressed') === 'true',paused,map.target);
   const observed = twin?.position(linked);
   const positionMissing = twin && d && !observed && (d.id.startsWith('RGV-') || d.id.startsWith('STC-'));
   const position = d && !twin && $('drawing').querySelector(`[data-machine="${CSS.escape(d.id)}"]`)?.dataset;
@@ -188,7 +188,10 @@ function panelOpen(id) {
 }
 function stageLayout() {
   const stage = !!twin && !!snapshot && view === 'overview';
-  document.body.classList.toggle('stage',stage);
+  if (stage !== document.body.classList.contains('stage')) {
+    document.body.classList.toggle('stage',stage);
+    wakeControls();
+  }
   $('rail').hidden = stage && !panelOpen('alarmsToggle');
   if (stage) {
     const empty = !snapshot.devices.some(d=>d.trends?.length) && !(wall && snapshot.history.length);
@@ -311,13 +314,27 @@ $('fullscreen').onclick = async () => {
   }
 };
 
+// Reuse the wall clock: live samples and camera frames are not user activity.
+const wallIdleMs = 5000;
+let lastInput;
+function wakeControls() {
+  lastInput = performance.now();
+  if (document.body.classList.contains('controls-idle')) document.body.classList.remove('controls-idle');
+}
+for (const type of ['pointermove','pointerdown','wheel','keydown','focusin']) {
+  document.addEventListener(type, () => {
+    if (wall) wakeControls();
+  }, {capture:true, passive:true});
+}
 function setWall(on) {
   wall = on;
+  wakeControls();
   document.body.classList.toggle('wall',wall);
   fullscreenLabel();
   if (wall) resetFilters();
   $('wall').setAttribute('aria-pressed',wall);
-  $('wall').setAttribute('aria-label',wall ? '관제실 종료' : '관제실 모드');
+  $('wall').title = wall ? '관제실 종료' : '관제실 모드';
+  $('wall').setAttribute('aria-label',$('wall').title);
   $('wall').innerHTML = `${icon('monitor')}<span>${wall ? '관제실 종료' : '관제실 모드'}</span>`;
   if (wall) params.set('wall','1'); else params.delete('wall');
   window.history.replaceState(null,'',location.pathname + (params.size ? '?' + params : '') + location.hash);
@@ -427,7 +444,8 @@ function showAlarms(s, unobserved) {
     badge.dataset.state = jump.dataset.state = priority.status;
     jump.dataset.locate = priority.id;
     jump.querySelector('span').textContent = `${priority.id} 위치`;
-    jump.setAttribute('aria-label',`${labels[priority.status]} 위치 보기 · ${priority.id}`);
+    jump.title = `${labels[priority.status]} 위치 보기 · ${priority.id}`;
+    jump.setAttribute('aria-label',jump.title);
   } else if (!priority) {
     delete badge.dataset.state;
     delete jump.dataset.locate;
@@ -505,6 +523,11 @@ function connect() {
 }
 function clock() {
   $('clock').textContent = time(new Date());
+  if (wall && twin && performance.now() - lastInput >= wallIdleMs &&
+      !document.body.classList.contains('controls-idle') && !document.activeElement?.matches(':focus-visible') &&
+      !document.querySelector('dialog[open]')) {
+    document.body.classList.add('controls-idle');
+  }
   if (stream && stream.readyState !== EventSource.CLOSED && Date.now() - lastSeen > 25000) reconnect();
 }
 clock();

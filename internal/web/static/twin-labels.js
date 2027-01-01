@@ -82,17 +82,21 @@ export function twinLabels(root) {
     const idEl = document.createElement('span');
     idEl.className = 'twin-tag-id';
     idEl.textContent = id;
-    line.append(svg, idEl);
+    const stateEl = document.createElement('span');
+    stateEl.className = 'twin-tag-state';
+    line.append(svg, idEl, stateEl);
+
+    const noteEl = document.createElement('span');
+    noteEl.className = 'twin-tag-note';
+    noteEl.hidden = true;
 
     const detail = document.createElement('span');
     detail.className = 'twin-detail';
     detail.hidden = true;
-    const detailState = document.createElement('span');
-    detailState.className = 'twin-detail-state';
     const detailCause = document.createElement('span');
     detailCause.className = 'twin-detail-cause';
-    detail.append(detailState, detailCause);
-    btn.append(line, detail);
+    detail.append(detailCause);
+    btn.append(line, noteEl, detail);
     layer.append(btn);
 
     const g = document.createElementNS(SVG_NS, 'g');
@@ -110,10 +114,10 @@ export function twinLabels(root) {
     leaderSvg.append(g);
 
     const entry = {
-      id, btn, g, casing, path, dot, glyph, detail, detailState, detailCause,
+      id, btn, g, casing, path, dot, glyph, stateEl, noteEl, detail, detailCause,
       order: order++,
-      state: '', visible: false, hasDetail: false, offscreen: true, leaderOn: false,
-      label: null, detailLabel: null, detailCauseText: null,
+      state: '', visible: false, hasDetail: false, showDetail: false, offscreen: true, leaderOn: false,
+      label: null, stateText: '', noteText: '', detailCauseText: null,
       priority: 0, critical: false,
       w: 0, h: 0, x: -1, y: -1, d: null, casingD: null, cx: null, cy: null,
       placed: false, ax: 0, ay: 0, rect: null,
@@ -156,27 +160,20 @@ export function twinLabels(root) {
       const hasDetail = faultLike && (isLinked || (!linkedFault && isPrimary && !isDim));
       const visible = showAll || isLinked || isMatch || !NEUTRAL.has(state);
 
-      let detailLabel = '';
-      let detailCause = '';
-      if (hasDetail) {
-        if (status === 'fault') {
-          detailLabel = isPaused ? '이전 장애' : '장애';
-          detailCause = rawText(device.reason);
-        } else {
-          detailLabel = '장애 해제 미확인';
-          detailCause = rawText(device.lastReason);
-        }
-      }
+      const detailCause = hasDetail ? rawText(status === 'fault' ? device.reason : device.lastReason) : '';
+      const visibleCause = detailCause.trim();
 
       const name = rawText(device.name).trim();
       const currentReason = rawText(device.reason);
       let stateText = statusLabel(status);
-      if (isPaused && status === 'fault') stateText = `이전 ${stateText}`;
+      if (isPaused && !NEUTRAL.has(state)) stateText = `이전 ${stateText}`;
+      const badgeText = NEUTRAL.has(state) ? '' : stateText;
+      const retainedNote = retained ? `${statusLabel(device.lastStatus)} 해제 미확인` : '';
       let label = `${id}${name ? ` ${name}` : ''} · ${stateText}`;
       if (currentReason) label += ` · ${currentReason}`;
       if (retained) {
         const lastReason = rawText(device.lastReason);
-        label += ` · ${statusLabel(device.lastStatus)} 해제 미확인`;
+        label += ` · ${retainedNote}`;
         if (lastReason && lastReason !== currentReason) label += ` · ${lastReason}`;
       }
 
@@ -210,23 +207,32 @@ export function twinLabels(root) {
         if (!visible) showLeader(entry, false);
         sizeChanged = true;
       }
+      if (entry.stateText !== badgeText) {
+        entry.stateText = badgeText;
+        entry.stateEl.textContent = badgeText;
+        if (visible) sizeChanged = true;
+      }
+      if (entry.noteText !== retainedNote) {
+        entry.noteText = retainedNote;
+        entry.noteEl.textContent = retainedNote;
+        entry.noteEl.hidden = !retainedNote;
+        if (visible) sizeChanged = true;
+      }
       if (entry.hasDetail !== hasDetail) {
         entry.hasDetail = hasDetail;
         entry.btn.classList.toggle('has-detail', hasDetail);
-        entry.detail.hidden = !hasDetail;
         sizeChanged = true;
       }
-      const nextDetailLabel = hasDetail ? detailLabel : '';
-      const nextDetailCause = hasDetail ? detailCause : '';
-      if (entry.detailLabel !== nextDetailLabel) {
-        entry.detailLabel = nextDetailLabel;
-        entry.detailState.textContent = nextDetailLabel;
+      if (entry.detailCauseText !== visibleCause) {
+        entry.detailCauseText = visibleCause;
+        entry.detailCause.textContent = visibleCause;
+        entry.detailCause.title = visibleCause;
         if (hasDetail) sizeChanged = true;
       }
-      if (entry.detailCauseText !== nextDetailCause) {
-        entry.detailCauseText = nextDetailCause;
-        entry.detailCause.textContent = nextDetailCause;
-        entry.detailCause.title = nextDetailCause;
+      const showDetail = visibleCause !== '';
+      if (entry.showDetail !== showDetail) {
+        entry.showDetail = showDetail;
+        entry.detail.hidden = !showDetail;
         if (hasDetail) sizeChanged = true;
       }
       if (entry.label !== label) {
@@ -258,8 +264,9 @@ export function twinLabels(root) {
       } else {
         retry = true;
         if (!entry.w || !entry.h) {
-          entry.w = entry.hasDetail ? 200 : 76;
-          entry.h = entry.hasDetail ? 62 : 27;
+          const stateWidth = entry.stateText ? entry.stateText.length * 12 + 6 : 0;
+          entry.w = entry.hasDetail ? 200 : Math.min(260, 76 + stateWidth);
+          entry.h = entry.hasDetail ? 62 : entry.noteText ? 42 : 27;
         }
       }
     }
@@ -417,8 +424,10 @@ export function twinLabels(root) {
       let bestFree = null;
       let bestAny = null;
 
+      // Keep the cause card clear of the machine, not just its anchor point.
+      const clearance = entry.hasDetail && !compact ? Math.max(baseGap, Math.min(wView, hView) * .09) : baseGap;
       for (let ring = 0; ring < 2; ring++) {
-        const gap = ring === 0 ? baseGap : baseGap * 2.05;
+        const gap = ring === 0 ? clearance : clearance + baseGap;
         for (let oi = 0; oi < DIR_OFFSETS.length; oi++) {
           const offset = DIR_OFFSETS[oi];
           const angle = entry.baseAngle + offset * (Math.PI / 8);

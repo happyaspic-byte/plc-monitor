@@ -8,6 +8,8 @@ const FLOOR_W = 420;
 const FLOOR_D = 388;
 const LABEL_HEIGHTS = {stc: 107, rgv: 18, plc: 50, gtr: 46, cnv: 21, bar: 52};
 const ACCENT_MATERIAL = 'machine-accent';
+// Attenuate diffuse light in linear space. Opaque parts still occlude normally.
+const DIM_LIGHT = 0.48;
 // World placements stay in the runtime so machines.glb is a reusable local
 // asset pack authored around each machine root origin.
 const MACHINE_SPECS = [
@@ -963,8 +965,7 @@ export function warehouse(scene, machines) {
   }
 
   const assets = new Map();
-  const sharedMaterials = new Map();
-  for (const material of Object.values(mats)) sharedMaterials.set(material.name, material);
+  const sharedMaterials = new Map(Object.values(mats).map(m => [m.name, m]));
 
   // Gather every loader-owned material/texture before rebinding so they can
   // be disposed once primitives point at the shared environment materials.
@@ -992,22 +993,26 @@ export function warehouse(scene, machines) {
     imported.push({spec, group, fork, belt});
   }
 
-  function remapMaterial(material, id, accent) {
+  // Equipment gets its own material copies so one machine can dim without
+  // touching the static environment or neighboring machines.
+  function remapMaterial(material, id, accent, local) {
     const name = material?.name;
     if (name === ACCENT_MATERIAL) return accent;
     const shared = sharedMaterials.get(name);
     if (!shared) throw new Error(`machines.glb material "${name || '(unnamed)'}" on ${id} has no shared environment material`);
-    return shared;
+    if (!local.has(shared)) local.set(shared, shared.clone());
+    return local.get(shared);
   }
 
   for (const {spec, group, fork, belt} of imported) {
     const {id} = spec;
     const accent = makeAccent(id);
+    const materials = new Map();
     group.traverse(node => {
       if (!node.isMesh || !node.material) return;
       node.material = Array.isArray(node.material)
-        ? node.material.map(material => remapMaterial(material, id, accent))
-        : remapMaterial(node.material, id, accent);
+        ? node.material.map(material => remapMaterial(material, id, accent, materials))
+        : remapMaterial(node.material, id, accent, materials);
       node.castShadow = true;
       node.receiveShadow = true;
     });
@@ -1028,7 +1033,7 @@ export function warehouse(scene, machines) {
     anchor.name = `${id}-anchor`;
     anchor.position.set(0, spec.anchorY, 0);
     group.add(anchor);
-    const entry = {group, anchor, accent};
+    const entry = {group, anchor, accent, materials, dimmed: false};
     if (fork) entry.fork = fork;
     if (belt) entry.belt = belt;
     assets.set(id, entry);
@@ -1040,27 +1045,47 @@ export function warehouse(scene, machines) {
 
   scene.add(root);
 
+  function applyPalette(material, key, palette) {
+    if (key === 'floor') {
+      material.color.setHex(material.map ? 0xffffff : palette.floor);
+      return;
+    }
+    if (palette.materials[key] !== undefined) material.color.setHex(palette.materials[key]);
+    if (key === 'screen') {
+      material.emissive.setHex(palette.screenEmissive);
+      material.emissiveIntensity = palette.screenIntensity;
+    }
+  }
+
   let currentDark = null;
   function theme(dark) {
     dark = Boolean(dark);
     const palette = dark ? THEMES.dark : THEMES.light;
-    for (const [key, hex] of Object.entries(palette.materials)) {
-      mats[key].color.setHex(hex);
+    if (floorTexture && currentDark !== dark) {
+      paintFloor(floorTexture.image, dark);
+      floorTexture.needsUpdate = true;
     }
-    mats.screen.emissive.setHex(palette.screenEmissive);
-    mats.screen.emissiveIntensity = palette.screenIntensity;
-    if (floorTexture) {
-      if (currentDark !== dark) {
-        paintFloor(floorTexture.image, dark);
-        floorTexture.needsUpdate = true;
-      }
-      mats.floor.color.setHex(0xffffff);
-    } else {
-      mats.floor.color.setHex(palette.floor);
-    }
+    for (const [key, material] of Object.entries(mats)) applyPalette(material, key, palette);
+    for (const entry of assets.values()) shade(entry);
     currentDark = dark;
   }
 
+  function shade(entry) {
+    for (const [base, local] of entry.materials) {
+      local.color.copy(base.color);
+      if (entry.dimmed) local.color.multiplyScalar(DIM_LIGHT);
+      local.emissive.copy(base.emissive);
+      local.emissiveIntensity = base.emissiveIntensity;
+    }
+  }
+
+  function setDim(id, dimmed) {
+    const entry = assets.get(id);
+    if (entry.dimmed === dimmed) return;
+    entry.dimmed = dimmed;
+    shade(entry);
+  }
+
   theme(false);
-  return {assets, theme};
+  return {assets, theme, setDim};
 }
