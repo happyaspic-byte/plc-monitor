@@ -7,8 +7,9 @@ import * as THREE from './three.min.js';
 const UP = new THREE.Vector3(0, 1, 0);
 const HOME_TARGET = new THREE.Vector3(0, 45, 0);
 const HOME_DISTANCE = 720;
-const HOME_POLAR = 1.12; // 64 degrees from vertical: three-quarter cutaway
 const HOME_AZIMUTH = 0.73; // from +Z towards +X, exposing the long rack faces
+const HOME_POLAR_MIN = 0.70; // steeper fit for narrow views and portrait panels
+const HOME_POLAR_MAX = 1.18; // wide screens keep the three-quarter cutaway
 const MAX_POLAR = Math.PI * 0.44; // stays well above the horizon
 const MIN_DIR_Y = Math.cos(MAX_POLAR);
 const ORBIT_STEP = Math.PI / 4;
@@ -21,40 +22,77 @@ const FOCUS_HALF_H = 66;
 const MIN_ZOOM = 0.65;
 const STEP_FACTOR = 1.25;
 const DURATION = { home: 640, top: 620, focus: 560, step: 200, orbit: 360 };
+const POLAR_STEPS = 18;
 
-const HOME_DIR = new THREE.Vector3(
-  Math.sin(HOME_POLAR) * Math.sin(HOME_AZIMUTH),
-  Math.cos(HOME_POLAR),
-  Math.sin(HOME_POLAR) * Math.cos(HOME_AZIMUTH)
-).normalize();
+// Component envelopes from warehouse.js: foundation slab, hall walls, racks,
+// stacker crane travel, PLC cabinets, front machinery and floor stacks.
+// Separate volumes keep the fit tighter than one box around the whole hall.
+const HOME_ENVELOPES = [
+  [SCENE.minX, SCENE.maxX, -5.2, 0.1, SCENE.minZ, SCENE.maxZ],
+  [SCENE.minX, SCENE.maxX, 0, 95.6, -194, -187],
+  [SCENE.minX, -203, 0, 84, -186, 110],
+  [-198, 130, 0, 78, -181, 19],
+  [-164, 96, 0, 108, -184, 34],
+  [160, 201, 0, 54, -150, -55],
+  [-200, 199, 0, 57, 81, 165],
+  [155, 206, 0, 20, -22, 22],
+  [-200, 145, 0, 20, 43, 75]
+];
+const ENVELOPE_CORNERS = [];
+for (const [x0, x1, y0, y1, z0, z1] of HOME_ENVELOPES) {
+  for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) {
+    ENVELOPE_CORNERS.push([x, y, z]);
+  }
+}
 
-// Project the floor slab and tall storage envelopes together. Projecting one
-// bounding box would let empty headroom above floor corners shrink the model.
-const HOME_FIT = (() => {
-  const zAxis = HOME_DIR;
-  const xAxis = new THREE.Vector3().crossVectors(UP, zAxis).normalize();
-  const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis);
-  const boxes = [
-    [SCENE.minX, SCENE.maxX, -6, 0, SCENE.minZ, SCENE.maxZ],
-    [SCENE.minX, SCENE.maxX, 0, 96, SCENE.minZ, -187],
-    [-199, 131, 0, 78, -184, 22],
-    [-166, 98, 0, SCENE.maxY, -184, 24]
-  ];
+// Project the whole cutaway envelope for a candidate polar angle and center
+// the resulting view on the projected bounds instead of a symmetric radius.
+function homeView(polar) {
+  const direction = new THREE.Vector3(
+    Math.sin(polar) * Math.sin(HOME_AZIMUTH),
+    Math.cos(polar),
+    Math.sin(polar) * Math.cos(HOME_AZIMUTH)
+  ).normalize();
+  const right = new THREE.Vector3().crossVectors(UP, direction).normalize();
+  const up = new THREE.Vector3().crossVectors(direction, right);
   let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
   const p = new THREE.Vector3();
-  for (const [x0, x1, y0, y1, z0, z1] of boxes) {
-    for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) {
-      p.set(x, y, z).sub(HOME_TARGET);
-      const u = p.dot(xAxis), v = p.dot(yAxis);
-      minU = Math.min(minU, u); maxU = Math.max(maxU, u);
-      minV = Math.min(minV, v); maxV = Math.max(maxV, v);
-    }
+  for (const [x, y, z] of ENVELOPE_CORNERS) {
+    p.set(x, y, z);
+    const u = p.dot(right), v = p.dot(up);
+    if (u < minU) minU = u;
+    if (u > maxU) maxU = u;
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
   }
+  const target = HOME_TARGET.clone();
+  target.addScaledVector(right, (minU + maxU) / 2 - target.dot(right));
+  target.addScaledVector(up, (minV + maxV) / 2 - target.dot(up));
+  const width = maxU - minU;
+  const height = maxV - minV;
   return {
-    halfW: Math.max(-minU, maxU) * PAD,
-    halfH: Math.max(-minV, maxV) * PAD
+    direction,
+    target,
+    halfW: width / 2,
+    halfH: height / 2,
+    aspect: width / height
   };
-})();
+}
+
+// Match the envelope's projected aspect to the viewport by tilting between
+// the wide cutaway and a steeper portrait view. Both limits keep the hall in
+// the same three-quarter azimuth so rack faces and cutaway walls stay legible.
+function solveHomePolar(aspect) {
+  if (homeView(HOME_POLAR_MIN).aspect >= aspect) return HOME_POLAR_MIN;
+  if (homeView(HOME_POLAR_MAX).aspect <= aspect) return HOME_POLAR_MAX;
+  let lo = HOME_POLAR_MIN, hi = HOME_POLAR_MAX;
+  for (let i = 0; i < POLAR_STEPS; i++) {
+    const mid = (lo + hi) / 2;
+    if (homeView(mid).aspect < aspect) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
 
 const TOP_HALF_W = ((SCENE.maxX - SCENE.minX) / 2) * TOP_PAD;
 const TOP_HALF_H = ((SCENE.maxZ - SCENE.minZ) / 2) * TOP_PAD;
@@ -88,7 +126,8 @@ export function twinCamera(camera, canvas, invalidate) {
   let baseHalfW = 1;
   let baseHalfH = 1;
   let maxZoom = 8;
-  let mode = 'home'; // 'home' | 'top' | 'focus' keep a responsive zoom; 'free' keeps user zoom
+  let homeFit = homeView(HOME_POLAR_MAX);
+  let mode = 'home'; // 'home' | 'top' | 'focus' keep a responsive framing; 'free' keeps user pose
   let transition = null;
   let syncing = false;
   let disposed = false;
@@ -106,7 +145,10 @@ export function twinCamera(camera, canvas, invalidate) {
 
   function applyFit() {
     const aspect = width / height;
-    baseHalfH = Math.max(HOME_FIT.halfH, HOME_FIT.halfW / aspect);
+    homeFit = homeView(solveHomePolar(aspect));
+    const halfW = homeFit.halfW * PAD;
+    const halfH = homeFit.halfH * PAD;
+    baseHalfH = Math.max(halfH, halfW / aspect);
     baseHalfW = baseHalfH * aspect;
     maxZoom = Math.max(8, baseHalfH / 46, baseHalfW / 64);
     camera.left = -baseHalfW;
@@ -144,8 +186,8 @@ export function twinCamera(camera, canvas, invalidate) {
 
   function homeState() {
     return {
-      position: HOME_TARGET.clone().addScaledVector(HOME_DIR, HOME_DISTANCE),
-      target: HOME_TARGET.clone(),
+      position: homeFit.target.clone().addScaledVector(homeFit.direction, HOME_DISTANCE),
+      target: homeFit.target.clone(),
       zoom: 1
     };
   }
@@ -204,14 +246,22 @@ export function twinCamera(camera, canvas, invalidate) {
     width = nw;
     height = nh;
     applyFit();
-    const goal = mode === 'home' ? 1
-      : mode === 'top' ? topZoomGoal()
-      : mode === 'focus' ? focusZoomGoal()
-      : null;
-    if (transition) {
-      transition.to.zoom = clamp(goal === null ? transition.to.zoom : goal, MIN_ZOOM, maxZoom);
+    if (mode === 'home') {
+      // Home keeps the whole cutaway framed as the panel aspect changes.
+      if (transition) {
+        transition.to = boundedState(homeState());
+      } else if (ready) {
+        applyState(homeState());
+      }
     } else {
-      camera.zoom = clamp(goal === null ? camera.zoom : goal, MIN_ZOOM, maxZoom);
+      const goal = mode === 'top' ? topZoomGoal()
+        : mode === 'focus' ? focusZoomGoal()
+        : null;
+      if (transition) {
+        transition.to.zoom = clamp(goal === null ? transition.to.zoom : goal, MIN_ZOOM, maxZoom);
+      } else {
+        camera.zoom = clamp(goal === null ? camera.zoom : goal, MIN_ZOOM, maxZoom);
+      }
     }
     camera.updateProjectionMatrix();
     if (ready) invalidate();
@@ -237,6 +287,7 @@ export function twinCamera(camera, canvas, invalidate) {
     const position = base.position.clone().sub(base.target)
       .applyAxisAngle(UP, Math.sign(d) * ORBIT_STEP)
       .add(base.target);
+    mode = 'free';
     startTransition({ position, target: base.target, zoom: base.zoom }, DURATION.orbit);
   }
 
@@ -251,7 +302,7 @@ export function twinCamera(camera, canvas, invalidate) {
     );
     // Preserve the viewer's azimuth, keeping it above the horizon.
     scratch.copy(camera.position).sub(controls.target);
-    if (scratch.lengthSq() < 1e-8) scratch.copy(HOME_DIR);
+    if (scratch.lengthSq() < 1e-8) scratch.copy(homeFit.direction);
     scratch.normalize();
     if (scratch.y < MIN_DIR_Y) {
       scratch.y = MIN_DIR_Y;

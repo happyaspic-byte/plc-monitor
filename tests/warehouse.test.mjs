@@ -35,6 +35,32 @@ test('near walls cut away independently and plan view restores both sides', asyn
   assert.deepEqual(view(0,0), [true,true]);
 });
 
+test('occlusion follows moving equipment and cut walls without ghost footprints', async () => {
+  const scene = new THREE.Scene();
+  const {assets, updateContacts, cutaway} = warehouse(scene, await loadModels());
+  const {data, width, height} = scene.getObjectByName('floor').material.aoMap.image;
+  const light = (x,z) => data[(height/2 - 1 - z) * width + width/2 + x];
+  const crane = assets.get('STC-01').group;
+  const shuttle = assets.get('RGV-01').group;
+  const {x, z} = crane.position;
+  const {x: sx, z: sz} = shuttle.position;
+  assert.ok(light(x,z) < light(x,z-70));
+  assert.ok(light(sx,sz) < light(sx+60,sz));
+  crane.position.z -= 70;
+  shuttle.position.x += 60;
+  updateContacts();
+  assert.ok(light(x,z) > light(x,z-70));
+  assert.ok(light(sx,sz) > light(sx+60,sz));
+  const rear = light(0,-190);
+  const west = light(-208,-70);
+  cutaway(new THREE.Vector3(1,-1,-1).normalize());
+  assert.ok(light(-208,-70) > west);
+  assert.equal(light(0,-190),rear);
+  cutaway(new THREE.Vector3(-1,-1,1).normalize());
+  assert.ok(light(0,-190) > rear);
+  assert.equal(light(-208,-70),west);
+});
+
 test('mixed loads fit between uprights and below the next shelf beam', () => {
   const heights = new Set();
   for (let variant = 0; variant < 4; variant++) {
@@ -144,11 +170,11 @@ test('authored finishes survive selection and theme changes without early textur
   let disposed = false;
   normalMap.addEventListener('dispose', () => { disposed = true; });
   body.material = new THREE.MeshPhysicalMaterial({
-    name: 'custom-coating', color: 0x39668a, roughness: 0.31, metalness: 0.12,
+    name: 'painted-blue-steel', color: 0x39668a, roughness: 0.31, metalness: 0.12,
     clearcoat: 0.6, normalMap, vertexColors: true,
   });
   const color = body.material.color.clone();
-  const {theme, setDim} = warehouse(new THREE.Scene(), models);
+  const {theme, setDim} = warehouse(new THREE.Scene(), models, {steel: {width: 1, height: 1}});
   setDim('CNV-02', true);
   theme(true);
   assert.ok(body.material.color.r < color.r);
@@ -159,5 +185,6 @@ test('authored finishes survive selection and theme changes without early textur
   assert.equal(body.material.roughness, 0.31);
   assert.equal(body.material.vertexColors, true);
   assert.equal(body.material.normalMap, normalMap);
+  assert.equal(body.material.bumpMap, null, 'do not override artist-authored normals');
   assert.equal(disposed, false);
 });

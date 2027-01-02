@@ -1,5 +1,6 @@
 import * as THREE from './three.min.js';
 import {warehouse} from './warehouse.js';
+import {loadFinishes, workshopLight} from './warehouse-light.js';
 import {twinCamera} from './twin-camera.js';
 import {twinLabels} from './twin-labels.js';
 import {twinOutline} from './twin-outline.js';
@@ -10,62 +11,37 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // World-space XZ radius around a pinned machine for subtle neighbor dimming.
 const NEARBY_RADIUS2 = 120 * 120;
 
-// Bake ceiling strips and high side windows into one reflection probe. They
-// light the steel and epoxy without a visible roof or per-strip render passes.
-function hallReflections(renderer) {
-  const room = new THREE.Scene();
-  room.background = new THREE.Color().setRGB(.29,.33,.38);
-  const panel = new THREE.BoxGeometry();
-  const led = new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(8,8.3,8.5)});
-  const windowLight = new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(2.2,2.6,3.1)});
-  function bank(mat,x,y,z,w,h,d) {
-    const light = new THREE.Mesh(panel,mat);
-    light.scale.set(w,h,d);
-    light.position.set(x,y,z);
-    room.add(light);
-  }
-  for (const x of [-9,-3,3,9]) {
-    for (const z of [-8,0,8]) bank(led,x,6,z,.9,.1,6.8);
-  }
-  bank(windowLight,-12,2.8,0,.1,2,22);
-  bank(windowLight,0,2.8,-12,22,2,.1);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const reflections = pmrem.fromScene(room,.025,.1,100,{size:128});
-  pmrem.dispose();
-  panel.dispose();
-  led.dispose();
-  windowLight.dispose();
-  return reflections;
-}
-
-// Self-contained GLB. Contact shading uses vertex colors, not a second file.
+// Fetch only for the 3D view. A missing finish never hides the equipment.
 export async function loadMachines(signal) {
-  const response = await fetch('/machines.glb',{signal});
+  const [response, finishes] = await Promise.all([
+    fetch('/machines.glb', {signal}), loadFinishes(signal),
+  ]);
   if (!response.ok) throw new Error(`설비 모델: HTTP ${response.status}`);
   const gltf = await new THREE.GLTFLoader().parseAsync(await response.arrayBuffer(), '');
-  return gltf.scene;
+  return {machines: gltf.scene, finishes};
 }
 
 // The browser owns all 3D state. No display-side simulation, write channel,
 // or secondary data source: positions come from the same snapshots as SVG.
-export function mountTwin(root, canvas, context, machines, {hover, pick, failed}) {
+export function mountTwin(root, canvas, context, {machines, finishes}, {hover, pick, failed}) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,5000);
   const renderer = new THREE.WebGLRenderer({canvas, context, alpha:true, antialias:true});
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.setClearColor(0,0);
-  const reflections = hallReflections(renderer);
-  scene.environment = reflections.texture;
+  const reflections = workshopLight(renderer, finishes.probe);
+  scene.environment = reflections?.texture ?? null;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const sky = new THREE.HemisphereLight(0xf7fbff,0xa0a8b2);
   const key = new THREE.DirectionalLight();
   // Cross the home sight line so short shadows land beside the machinery,
   // rather than behind it where they are hidden from the operator.
-  key.position.set(-174,540,115);
+  key.position.set(-242,485,165);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024,1024);
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.radius = 1.4;
   Object.assign(key.shadow.camera,{left:-325,right:325,top:325,bottom:-325,near:50,far:1100});
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = .26;
@@ -73,7 +49,7 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
   const rim = new THREE.DirectionalLight(0xc4deff);
   rim.position.set(-165,190,-270);
   scene.add(sky,key,rim);
-  const model = warehouse(scene,machines);
+  const model = warehouse(scene, machines, finishes);
   const {assets} = model;
   const viewDirection = new THREE.Vector3();
   for (const item of assets.values()) {
@@ -137,12 +113,13 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
   function theme(night) {
     dark = night;
     model.theme(night);
-    scene.environmentIntensity = night ? .54 : .88;
-    renderer.toneMappingExposure = night ? 1.02 : .97;
-    sky.intensity = night ? .74 : 1.08;
-    key.intensity = night ? 1.85 : 2.55;
+    scene.environmentIntensity = night ? .47 : .69;
+    renderer.toneMappingExposure = night ? 1.04 : .98;
+    // Keep the shadow side legible without flattening the reflected window light.
+    sky.intensity = (night ? .78 : .91) + (reflections ? 0 : 1.45);
+    key.intensity = night ? 1.95 : 2.85;
     key.color.setHex(night ? 0xc6dbff : 0xfff6ec);
-    rim.intensity = night ? 1.32 : 1.02;
+    rim.intensity = night ? 1.16 : .78;
     renderer.shadowMap.needsUpdate = true;
     refresh();
   }
@@ -184,18 +161,21 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
     const previous = devices;
     devices = next;
     primary = alarm;
+    let moved = false;
     for (const [id,item] of assets) {
       const d = devices.get(id);
       const kind = item.fork ? 'crane' : id.startsWith('RGV-') ? 'rgv' : null;
       if (kind) {
         const pos = readPosition(kind,d,snapshot);
         const {position} = item.group;
+        const {x, z} = position;
         if (kind === 'crane') {
           position.z = pos ? 9-177*pos.ratio : item.start.z;
           item.fork.position.y = 14+(pos?.height || 0);
         } else {
           position.x = item.start.x + (pos ? 130*pos.ratio-65 : 0);
         }
+        if (x !== position.x || z !== position.z) moved = true;
         if (pos?.text !== item.position?.text) renderer.shadowMap.needsUpdate = true;
         item.position = pos;
       }
@@ -208,6 +188,7 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
         }
       }
     }
+    if (moved) model.updateContacts();
     refresh();
   }
 
@@ -288,7 +269,7 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
     cancelAnimationFrame(hoverFrame);
     labels.dispose();
     outline.dispose();
-    reflections.dispose();
+    reflections?.dispose();
     controls.dispose();
     const resources = new Set();
     scene.traverse(node=>{

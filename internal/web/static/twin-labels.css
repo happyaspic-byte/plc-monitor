@@ -43,6 +43,10 @@
   stroke: var(--leader-halo);
   stroke-width: 2.2;
 }
+/* Secondary alerts cross both the steel trusses and the pale floor. */
+.twin-leader:is([data-state=warning], [data-state=offline], [data-state=stale]) .twin-leader-casing { stroke-width: 5.4; }
+.twin-leader:is([data-state=warning], [data-state=offline], [data-state=stale]) .twin-leader-path { stroke-width: 2.3; }
+.twin-leader:is([data-state=warning], [data-state=offline], [data-state=stale]) .twin-leader-dot { r: 4.2; }
 .twin-leader.is-linked .twin-leader-casing { stroke-width: 5.4; }
 .twin-leader.is-linked .twin-leader-path { stroke-width: 2.5; }
 .twin-leader.is-primary .twin-leader-path { stroke-width: 2.3; }

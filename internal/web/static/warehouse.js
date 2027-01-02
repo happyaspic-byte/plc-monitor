@@ -5,7 +5,7 @@
 import * as THREE from './three.min.js';
 import {MACHINE_SPECS} from './machine-layout.js';
 import {addPalletLoad} from './pallet-loads.js';
-import {concreteFinish, paintFloor} from './warehouse-floor.js';
+import {floorContacts, paintFloor} from './warehouse-floor.js';
 
 const FLOOR_W = 420;
 const FLOOR_D = 388;
@@ -430,7 +430,7 @@ function standard(name, color, roughness, metalness, extra = {}) {
 
 function createMaterials() {
   return {
-    floor: standard('floor-concrete', THEMES.light.floor, 0.48, 0.035),
+    floor: standard('floor-concrete', THEMES.light.floor, 0.44, 0.035),
     slab: standard('foundation-slab', THEMES.light.materials.slab, 0.82, 0.08),
     underlay: standard('foundation-shadow', THEMES.light.materials.underlay, 0.9, 0.02),
     steel: standard('painted-blue-steel', 0x4d7396, 0.42, 0.48),
@@ -500,11 +500,60 @@ function makeRackLabelAtlas() {
 // Public API.
 // ---------------------------------------------------------------------------
 
-export function warehouse(scene, machines) {
+// Keep geometry order identical for the offline occlusion bake and WebGL.
+export function buildEnvironment(mats = createMaterials()) {
+  const builder = new Builder();
+  fillFoundation(builder, mats);
+  fillRacks(builder, mats);
+  fillTracks(builder, mats);
+  fillFloorStacks(builder, mats);
+  const group = new THREE.Group();
+  group.name = 'static-environment';
+  builder.finish(group);
+  return group;
+}
+
+function shadeRacks(group, values) {
+  if (!values) return;
+  const meshes = group.children.filter(m => !m.material.name.startsWith('foundation-'));
+  if (meshes.reduce((sum,m) => sum + m.geometry.attributes.position.count, 0) !== values.length) {
+    console.warn('창고 구조가 변경되어 랙 음영을 생략합니다. make rack-light 실행 필요');
+    return;
+  }
+  let offset = 0;
+  for (const {geometry, material} of meshes) {
+    const count = geometry.attributes.position.count;
+    const rgb = new Uint8Array(count * 3);
+    for (let i = 0; i < rgb.length; i += 3) rgb[i] = rgb[i+1] = rgb[i+2] = values[offset++];
+    geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+    material.vertexColors = true;
+  }
+}
+
+// Material data is linear. Only the painted floor atlas is in sRGB.
+function tile(image, repeatX = 1, repeatY = 1) {
+  const texture = new THREE.Texture(image);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeatX, repeatY);
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function warehouse(scene, machines, finishes = {}) {
   if (!machines || !machines.isGroup) {
     throw new TypeError('warehouse(scene, machines): machines must be a parsed THREE.Group scene');
   }
   const mats = createMaterials();
+  // One shared height/roughness tile; the authored paint, metalness, decals
+  // and indicator materials remain independent of the fine surface finish.
+  const steel = finishes.steel ? tile(finishes.steel) : null;
+  function finishSteel(material) {
+    if (!steel || material.normalMap || material.bumpMap || material.roughnessMap) return;
+    material.bumpMap = material.roughnessMap = steel;
+    material.bumpScale = .025;
+  }
+  for (const part of [mats.steel, mats.steelDark, mats.steelLight, mats.bright]) finishSteel(part);
   const root = new THREE.Group();
   root.name = 'warehouse';
 
@@ -524,9 +573,11 @@ export function warehouse(scene, machines) {
       floorTexture.magFilter = THREE.LinearFilter;
       floorTexture.anisotropy = 8;
       mats.floor.map = floorTexture;
-      // One small, linear texture: red for aggregate relief, green for gloss variation.
-      mats.floor.roughnessMap = mats.floor.bumpMap = concreteFinish();
-      mats.floor.bumpScale = 0.025;
+      if (finishes.normal) {
+        mats.floor.normalMap = tile(finishes.normal, 4, 4);
+        mats.floor.normalScale.setScalar(.6);
+      }
+      if (finishes.roughness) mats.floor.roughnessMap = tile(finishes.roughness, 4, 4);
     }
   }
 
@@ -540,16 +591,9 @@ export function warehouse(scene, machines) {
   floorMesh.castShadow = false;
   root.add(floorMesh);
 
-  // Static environment merged per material.
-  const environment = new Builder();
-  fillFoundation(environment, mats);
-  fillRacks(environment, mats);
-  fillTracks(environment, mats);
-  fillFloorStacks(environment, mats);
-  const environmentGroup = new THREE.Group();
-  environmentGroup.name = 'static-environment';
+  const environmentGroup = buildEnvironment(mats);
+  shadeRacks(environmentGroup, finishes.occlusion);
   root.add(environmentGroup);
-  environment.finish(environmentGroup, {cast: true, receive: true});
 
   // Rack number decals, merged into one mesh with the atlas map.
   const labelAtlas = makeRackLabelAtlas();
@@ -589,7 +633,11 @@ export function warehouse(scene, machines) {
   // isolated; shared textures stay live until scene disposal.
   function localMaterial(material, accent, local) {
     if (material?.name === ACCENT_MATERIAL) return accent;
-    if (!local.has(material)) local.set(material, material.clone());
+    if (!local.has(material)) {
+      const copy = material.clone();
+      if (copy.name === 'painted-blue-steel' || copy.name === 'machined-steel') finishSteel(copy);
+      local.set(material, copy);
+    }
     return local.get(material);
   }
 
@@ -643,6 +691,9 @@ export function warehouse(scene, machines) {
   addStructure('safety-guards');
   const rear = addStructure('hall-rear');
   const west = addStructure('hall-west');
+  const contacts = floorContacts(FLOOR_W, FLOOR_D, assets, rear, west);
+  mats.floor.aoMap = contacts.texture;
+  contacts.update();
 
   // With an orthographic camera every ray has this direction, even when
   // panned. A small tolerance keeps both cut edges stable in plan view.
@@ -658,6 +709,7 @@ export function warehouse(scene, machines) {
       west.visible = showWest;
       changed = true;
     }
+    if (changed) contacts.update();
     return changed;
   }
 
@@ -680,7 +732,7 @@ export function warehouse(scene, machines) {
     dark = Boolean(dark);
     const palette = dark ? THEMES.dark : THEMES.light;
     if (floorTexture && currentDark !== dark) {
-      paintFloor(floorTexture.image, dark, FLOOR_W, FLOOR_D);
+      paintFloor(floorTexture.image, dark, FLOOR_W, FLOOR_D, finishes.grain);
       floorTexture.needsUpdate = true;
     }
     for (const [key, material] of Object.entries(mats)) applyPalette(material, key, palette);
@@ -702,5 +754,5 @@ export function warehouse(scene, machines) {
   }
 
   theme(false);
-  return {assets, theme, setDim, cutaway};
+  return {assets, theme, setDim, cutaway, updateContacts: contacts.update};
 }

@@ -9,27 +9,49 @@ function seededRandom(seed) {
   };
 }
 
-// The aggregate only modulates surface normals and roughness. It must not
-// emboss paint, cast false shadows, or require external texture downloads.
-export function concreteFinish() {
-  const size = 256;
-  const pixels = new Uint8Array(size * size * 4);
-  const random = seededRandom(0x715a);
-  for (let i = 0; i < pixels.length; i += 4) {
-    const grain = random();
-    pixels[i] = grain * 255;
-    pixels[i + 1] = 164 + grain * 86;
-    pixels[i + 3] = 255;
+// Approximate the ambient light blocked by nearby equipment footprints. A
+// single floor-space texel per model unit is enough for these soft contacts.
+// Unlike a color decal, an AO map only attenuates indirect illumination.
+export function floorContacts(width, depth, assets, rear, west) {
+  const pixels = new Uint8Array(width * depth);
+  const texture = new THREE.DataTexture(pixels, width, depth, THREE.RedFormat);
+  texture.name = 'equipment-occlusion';
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+
+  // Plan coordinates start at the rear left; texture row 0 faces the front.
+  function block(x, z, w, d, reach, strength) {
+    const left = Math.max(0, Math.floor(x - reach));
+    const right = Math.min(width, Math.ceil(x + w + reach));
+    const near = Math.min(depth, Math.ceil(z + d + reach));
+    for (let j = Math.max(0, Math.floor(z - reach)); j < near; ++j) {
+      const dz = Math.max(0, z - j - .5, j + .5 - z - d);
+      const row = (depth - 1 - j) * width;
+      for (let i = left; i < right; ++i) {
+        const dx = Math.max(0, x - i - .5, i + .5 - x - w);
+        const falloff = Math.max(0, 1 - Math.sqrt(dx*dx + dz*dz) / reach);
+        pixels[row + i] *= 1 - strength * falloff * falloff;
+      }
+    }
   }
-  const texture = new THREE.DataTexture(pixels, size, size);
-  texture.name = 'epoxy-aggregate';
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(5, 5);
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  return texture;
+
+  function update() {
+    pixels.fill(255);
+    if (rear?.visible) block(0, 0, width, 4, 29, .59);
+    if (west?.visible) block(0, 8, 4, 267, 27, .52);
+    for (let i = 0; i < 5; ++i) block(12 + i*76, 12, 24, 202, 26, .72);
+    for (const z of [58, 123]) block(371, z - 14, 38, 28, 16, .79);
+    block(375, 174, 40, 40, 9, .76);
+    for (const x of [11, 188]) block(x, 242, 166, 18, 7, .34);
+    block(11, 322, 396, 27, 15, .59);
+    for (const x of [149, 274]) block(x - 5, 280, 10, 22, 12, .74);
+    for (const [id, item] of assets) {
+      const {x, z} = item.group.position;
+      if (item.fork) block(x + width/2 - 13, z + depth/2 - 13, 26, 26, 16, .78);
+      if (id.startsWith('RGV-')) block(x + width/2 - 17, z + depth/2 - 12, 34, 24, 10, .78);
+    }
+    texture.needsUpdate = true;
+  }
+  return {texture, update};
 }
 
 function line(ctx, color, width, x1, y1, x2, y2) {
@@ -59,13 +81,6 @@ function concrete(ctx, dark, width, depth) {
     line(ctx, '#14222f70', .48, x, 0, x, depth);
     line(ctx, '#f0fbff38', .22, x + .36, 0, x + .36, depth);
   }
-  for (let i = 0; i < 460; i++) {
-    const radius = 1 + random() * 10;
-    ctx.fillStyle = random() < .5 ? '#f6ffff06' : '#09162109';
-    ctx.beginPath();
-    ctx.ellipse(random() * width, random() * depth, radius, radius * .45, random() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
 }
 
 function hatch(ctx, paint, x, y, w, h) {
@@ -82,7 +97,7 @@ function hatch(ctx, paint, x, y, w, h) {
 // Separate routes in front of the conveyor and alongside the cabinets.
 // Turn east before the shuttle rails, beyond the last staged pallet.
 function walkway(ctx, dark, safety, paint) {
-  const lane = dark ? '#215457' : '#397979';
+  const lane = dark ? '#215457' : '#286565';
   ctx.fillStyle = lane;
   ctx.fillRect(0, 365, 420, 18);
   for (const y of [365, 383]) line(ctx, safety, 1.65, 0, y, 420, y);
@@ -161,40 +176,19 @@ function markings(ctx, dark) {
   walkway(ctx, dark, safety, paint);
 }
 
-function shading(ctx, dark) {
-  // Broad pools below overhead strips, then short ambient contact at fixed
-  // supports. Moving cranes and shuttles use the live directional shadow map.
-  ctx.save();
-  for (const x of [61, 137, 213, 289, 387]) {
-    const strip = ctx.createLinearGradient(x - 38, 0, x + 38, 0);
-    strip.addColorStop(0, '#e4f4ff00');
-    strip.addColorStop(.5, dark ? '#badcff16' : '#e4f4ff24');
-    strip.addColorStop(1, '#e4f4ff00');
-    ctx.fillStyle = strip;
-    ctx.fillRect(x - 38, 0, 76, 388);
-  }
-  ctx.fillStyle = dark ? '#05091052' : '#0e192850';
-  ctx.shadowColor = '#0e1928cf';
-  ctx.shadowBlur = ctx.canvas.width / 92;
-  for (let i = 0; i < 5; i++) ctx.fillRect(12 + i * 76, 12, 24, 202);
-  for (const y of [58, 123]) ctx.fillRect(371, y - 14, 38, 28);
-  ctx.fillRect(375, 174, 40, 40);
-  for (const x of [11, 188]) ctx.fillRect(x, 242, 166, 18);
-  ctx.fillRect(11, 322, 396, 27);
-  for (const x of [149, 274]) ctx.fillRect(x - 5, 280, 10, 22);
-  ctx.shadowBlur = ctx.canvas.width / 155;
-  for (const x of [19,62,105,124,164,204,225,265,305,325,362.5,400]) {
-    for (const y of [323,348]) ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
-  }
-  ctx.restore();
-}
-
-export function paintFloor(canvas, dark, width, depth) {
+export function paintFloor(canvas, dark, width, depth, grain) {
   const ctx = canvas.getContext('2d');
   ctx.save();
   ctx.setTransform(canvas.width / width, 0, 0, canvas.height / depth, 0, 0);
   concrete(ctx, dark, width, depth);
+  if (grain) {
+    // Same UV scale as the normal/roughness tiles. Do not weather the safety paint.
+    ctx.globalCompositeOperation = 'multiply';
+    for (let z = 0; z < 4; z++) {
+      for (let x = 0; x < 4; x++) ctx.drawImage(grain, x*width/4, z*depth/4, width/4, depth/4);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
   markings(ctx, dark);
-  shading(ctx, dark);
   ctx.restore();
 }

@@ -7,4 +7,7 @@
 !internal/web/static/*.html
 !internal/web/static/*.svg
 !internal/web/static/*.glb
+!internal/web/static/*.rgb9e5
+!internal/web/static/rack-occlusion.bin
+!internal/web/static/*.webp
 **/*_test.go

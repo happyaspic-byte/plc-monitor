@@ -126,13 +126,13 @@ async function drawMap(mode) {
       const {mountTwin,loadMachines} = await import('./twin.js');
       if (signal.aborted) return;
       if (!window.WebGL2RenderingContext) return fallback('WebGL 2 미지원');
-      const machines = await loadMachines(signal);
+      const warehouseAssets = await loadMachines(signal);
       if (signal.aborted) return;
       const canvas = document.createElement('canvas');
       const gl = canvas.getContext('webgl2',{alpha:true,antialias:true});
       if (!gl) return fallback('WebGL 2 미지원');
       drawing.replaceChildren(canvas);
-      twin = mountTwin(drawing,canvas,gl,machines,{hover:locate,pick:id=>map.show(id),failed:fallback});
+      twin = mountTwin(drawing,canvas,gl,warehouseAssets,{hover:locate,pick:id=>map.show(id),failed:fallback});
       twin.theme(document.documentElement.dataset.theme === 'dark');
       if (devices) twin.update(devices,snapshot,priorityID,false);
       viewNotice('');

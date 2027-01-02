@@ -17,8 +17,12 @@ test:
 
 # Development only: Blender 4.5 LTS and Node 22+. Docker embeds the checked-in GLB.
 # Save manual edits to a copy, then use make models BLEND_SOURCE=path/to/copy.blend.
-.PHONY: models
-models:
+# Regenerate after changing the fixed rack, rail or cargo geometry.
+.PHONY: rack-light models
+rack-light:
+	node tools/bake-racks.mjs
+
+models: rack-light
 	mkdir -p bin
 ifeq ($(BLEND_SOURCE),)
 	node tools/export-machines.mjs bin/machines-base.glb
