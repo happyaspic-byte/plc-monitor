@@ -78,7 +78,7 @@ button:disabled {opacity:.45; cursor:default}
 
 /* Single toolbar across the viewer, records and history. */
 .frame {max-width:1720px; width:100%; margin-inline:auto; padding-inline:var(--gut)}
-header {position:relative; z-index:5}
+header {position:relative; z-index:7}
 .header-inner,.status-strip {display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:14px}
 .header-inner {padding-block:18px}
 .identity {display:grid; grid-template-rows:auto 15px; justify-self:start; min-width:0; align-items:center}
