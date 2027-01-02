@@ -49,9 +49,7 @@ function setTheme(theme) {
   btn.setAttribute('aria-label',btn.title);
   btn.innerHTML = icon(light ? 'moon' : 'sun');
 }
-let initialTheme = 'light';
-try { if (localStorage.getItem('plc-theme') === 'dark') initialTheme = 'dark'; } catch { /* optional preference */ }
-setTheme(initialTheme);
+setTheme(document.documentElement.dataset.theme);
 $('theme').onclick = () => {
   const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
   setTheme(theme);
@@ -470,7 +468,7 @@ document.addEventListener('keydown', event => {
 function overlayContext() {
   const expanded = $('layout').classList.contains('large');
   const isSite = site.active && $('floor').getAttribute('aria-pressed') === 'true';
-  const label = (isSite ? '고정 위치' : '예시') + (snapshot?.mode === 'demo' && expanded ? ' · 데모' : '');
+  const label = (isSite ? '고정 위치' : '예시 배치') + (snapshot?.mode === 'demo' && expanded ? ' · 데모' : '');
   document.body.classList.toggle('paused',!$('linkWarning').hidden || !!snapshot?.sourceError);
   const tag = $('layout').querySelector('.subtle');
   if (tag.textContent !== label) tag.textContent = label;

@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="preload" href="/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <title>PLC Monitor · 통합 관제</title>
   <link rel="icon" href="/logo.svg">
+  <meta name="theme-color" content="#101012">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/map.css">
   <link rel="stylesheet" href="/twin.css">
@@ -17,7 +19,6 @@
   <link rel="stylesheet" href="/wall.css">
   <link rel="stylesheet" href="/stage.css">
   <link rel="stylesheet" href="/job-route.css">
-  <meta name="theme-color" content="#f5f5f7">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -43,7 +44,7 @@
           <button id="moreToggle" class="icon-btn" aria-label="더 보기" aria-expanded="false" aria-controls="utilities"><i data-icon="more"></i></button>
           <div id="utilities">
             <button id="wall" aria-label="관제실 모드" aria-pressed="false"><i data-icon="monitor"></i><span>관제실 모드</span></button>
-            <button id="theme" class="icon-btn" title="어두운 화면으로 전환" aria-label="어두운 화면으로 전환"><i data-icon="moon"></i></button>
+            <button id="theme" class="icon-btn" title="밝은 화면으로 전환" aria-label="밝은 화면으로 전환"><i data-icon="sun"></i></button>
             <button id="help" class="icon-btn" title="입력 안내" aria-label="입력 안내"><i data-icon="help"></i></button>
             <button id="fullscreen" class="icon-btn" aria-label="전체 화면" title="전체 화면" hidden><i data-icon="expand"></i></button>
           </div>
@@ -76,44 +77,46 @@
     <noscript>이 화면에는 자바스크립트가 필요합니다.</noscript>
     <div id="overview" hidden>
       <section class="panel" id="layout">
-        <div class="panel-head">
-          <h2>창고 조감도</h2><span class="subtle">예시</span>
-          <div class="switch segments" role="group" aria-label="보기 방식">
-            <button id="twin" aria-pressed="false" aria-label="3D 창고"><i data-icon="cube"></i>3D</button>
-            <button id="floor" aria-pressed="true"><i data-icon="layers"></i><span>조감도</span></button>
-            <button id="topology" aria-pressed="false"><i data-icon="tree"></i>토폴로지</button>
-          </div>
-        </div>
         <div class="overlay-alert" role="alert" hidden></div>
         <div id="viewNotice" role="status" hidden></div>
         <div id="drawing" tabindex="0" role="region" aria-label="설비 위치 및 관제 상태. 확대 후 드래그하거나 방향키로 이동하세요."></div>
         <div class="map-foot">
-          <div class="map-actions">
-            <span id="locator"></span>
-            <button id="jump" aria-controls="drawing" hidden><i data-icon="target"></i><span></span></button>
-            <div class="disclosure view-options">
-              <button id="optionsToggle" class="icon-btn" title="보기 설정" aria-label="보기 설정" aria-expanded="false" aria-controls="viewOptions"><i data-icon="sliders"></i></button>
-              <div id="viewOptions" class="popover">
-                <h3>보기 설정</h3>
-                <button id="showIDs" aria-pressed="false"><i data-icon="tag"></i>전체 설비 ID 표시</button>
-                <div id="motionBar" hidden>
-                  <button id="motionToggle" aria-pressed="true" aria-label="설비 애니메이션"><i data-icon="play"></i>설비 동작</button>
-                  <button id="faultToggle" aria-pressed="true" aria-label="신규 장애 자동 확대"><i data-icon="target"></i>장애 자동 확대</button>
-                </div>
-                <button id="siteSetup" aria-haspopup="dialog"><i data-icon="blueprint"></i>도면 설정<i data-icon="right"></i></button>
-                <p id="stageHint">드래그로 회전 · 휠로 확대</p>
+          <div id="dockBar" role="group" aria-label="창고 보기 도구">
+            <div class="panel-head">
+              <h2>창고 조감도</h2><span class="subtle">예시 배치</span>
+              <div class="switch segments" role="group" aria-label="보기 방식">
+                <button id="twin" aria-pressed="false" aria-label="3D 창고"><i data-icon="cube"></i>3D</button>
+                <button id="floor" aria-pressed="true"><i data-icon="layers"></i><span>조감도</span></button>
+                <button id="topology" aria-pressed="false"><i data-icon="tree"></i>토폴로지</button>
               </div>
             </div>
-            <button class="icon-btn" id="enlarge" title="배치도 확대" aria-label="배치도 확대"><i data-icon="expand"></i></button>
+            <div id="cameraTools" role="group" aria-label="시점 및 배율">
+              <button class="icon-btn" id="orbitLeft" title="왼쪽으로 회전" aria-label="왼쪽으로 회전"><i data-icon="rotateLeft"></i></button>
+              <button class="icon-btn" id="orbitRight" title="오른쪽으로 회전" aria-label="오른쪽으로 회전"><i data-icon="rotateRight"></i></button>
+              <button id="topView" hidden title="위에서 보기" aria-label="위에서 보기"><i data-icon="plan"></i>평면</button>
+              <button class="icon-btn" id="zoomOut" aria-label="축소" title="축소"><i data-icon="minus"></i></button>
+              <button id="zoomReset" aria-label="배율과 위치 초기화" title="배율과 위치 초기화">100%</button>
+              <button class="icon-btn" id="zoomIn" aria-label="확대" title="확대"><i data-icon="plus"></i></button>
+            </div>
+            <div class="map-actions">
+              <button id="jump" aria-controls="drawing" hidden><i data-icon="target"></i><span></span></button>
+              <div class="disclosure view-options">
+                <button id="optionsToggle" class="icon-btn" title="보기 설정" aria-label="보기 설정" aria-expanded="false" aria-controls="viewOptions"><i data-icon="sliders"></i></button>
+                <div id="viewOptions" class="popover">
+                  <h3>보기 설정</h3>
+                  <button id="showIDs" aria-pressed="false"><i data-icon="tag"></i>전체 설비 ID 표시</button>
+                  <div id="motionBar" hidden>
+                    <button id="motionToggle" aria-pressed="true" aria-label="설비 애니메이션"><i data-icon="play"></i>설비 동작</button>
+                    <button id="faultToggle" aria-pressed="true" aria-label="신규 장애 자동 확대"><i data-icon="target"></i>장애 자동 확대</button>
+                  </div>
+                  <button id="siteSetup" aria-haspopup="dialog"><i data-icon="blueprint"></i>도면 설정<i data-icon="right"></i></button>
+                  <p id="stageHint">드래그로 회전 · 휠로 확대</p>
+                </div>
+              </div>
+              <button class="icon-btn" id="enlarge" title="배치도 확대" aria-label="배치도 확대"><i data-icon="expand"></i></button>
+            </div>
           </div>
-          <div id="cameraTools" role="group" aria-label="시점 및 배율">
-            <button class="icon-btn" id="orbitLeft" title="왼쪽으로 회전" aria-label="왼쪽으로 회전"><i data-icon="rotateLeft"></i></button>
-            <button class="icon-btn" id="orbitRight" title="오른쪽으로 회전" aria-label="오른쪽으로 회전"><i data-icon="rotateRight"></i></button>
-            <button id="topView" hidden title="위에서 보기" aria-label="위에서 보기"><i data-icon="plan"></i>평면</button>
-            <button class="icon-btn" id="zoomOut" aria-label="축소" title="축소"><i data-icon="minus"></i></button>
-            <button id="zoomReset" aria-label="배율과 위치 초기화" title="배율과 위치 초기화">100%</button>
-            <button class="icon-btn" id="zoomIn" aria-label="확대" title="확대"><i data-icon="plus"></i></button>
-          </div>
+          <span id="locator"></span>
         </div>
       </section>
       <section class="panel" id="rail">
@@ -190,7 +193,7 @@
       <p>빨간 외곽선은 장애, 파란 외곽선은 선택하거나 필터로 강조한 설비입니다. 수집이 중단되면 마지막 장애의 해제 여부는 알람에서 확인하세요.</p>
       <p>3D에서는 알람과 신호 추이를 각각 열고 닫을 수 있습니다. 위치 버튼으로 해당 설비에 접근하고, 좌우 회전 버튼으로 가려진 면을 확인하세요.</p>
       <p>3D 관제실에서는 5초간 입력이 없으면 조작 버튼이 숨겨집니다. 마우스를 움직이거나 화면을 터치하거나 Tab 키를 누르면 다시 나타납니다.</p>
-      <p>오른쪽 아래의 ‘보기 설정’에서 설비 ID 표시, 3D 동작, 도면을 설정합니다. 설비 이름표로 상세 정보를 여세요. 화물과 동선, 관측 위치가 없는 설비의 배치는 예시입니다.</p>
+      <p>아래 도구 모음의 ‘보기 설정’에서 설비 ID 표시, 3D 동작, 도면을 설정합니다. 설비 이름표로 상세 정보를 여세요. 화물과 동선, 관측 위치가 없는 설비의 배치는 예시입니다.</p>
       <p>조감도에는 가장 최근에 발생한 활성 장애의 원인이 표시됩니다. 다른 장애에 마우스를 올리거나 키보드로 선택하면 해당 원인이 표시됩니다. 긴 내용은 설비 상세에서 확인하세요.</p>
       <p>컨베이어의 이송 표시는 새 관측의 <code>이송 속도</code>가 양수일 때만 잠시 나타납니다. 예: <code>0.8 m/s</code>. 표시가 없어도 정지를 뜻하지 않습니다.</p>
       <p>예시 크레인은 <code>위치: 01 베이 · 1단</code>(01~30 베이, 1~5단), 이송차는 <code>레일 위치: 12 m</code>(0~84 m)를 사용합니다. 3D 포크에는 <code>포크 인출: 80 %</code>를 추가하세요.</p>

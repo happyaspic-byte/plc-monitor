@@ -93,7 +93,7 @@ g.body {--face:var(--paint); --top:var(--roof); --side:var(--edge)}
 .pin-icon .si {display:none}
 .pin[data-state=normal] .si-normal,.pin[data-state=warning] .si-warning,.pin[data-state=fault] .si-fault,
 .pin[data-state=offline] .si-offline,.pin[data-state=unknown] .si-unknown,.pin[data-state=stale] .si-stale {display:inline}
-.pin[data-state=fault] .pin-body {stroke:var(--fault,#cb233b); stroke-width:1.35}
+.pin[data-state=fault] .pin-body {stroke:var(--strong-line,#cbd3de); stroke-width:1.15}
 .pin[data-state=fault] .pin-id {fill:var(--fault,#cb233b)}
 .pin:is(.is-linked,.is-target,:focus-visible) .pin-focus {opacity:1}
 .pin:focus-visible .pin-focus {stroke:var(--focus,#0071e3)}
@@ -105,7 +105,7 @@ g.body {--face:var(--paint); --top:var(--roof); --side:var(--edge)}
 .leader circle {fill:var(--tone); stroke:#fff; stroke-width:1.5}
 .iso .pin[data-state=fault] .leader line {stroke:var(--signal); stroke-width:2}
 .iso .pin[data-state=fault] .leader circle {r:5.5; stroke-width:2; fill:var(--signal)}
-.iso .pin:is([data-state=offline],[data-state=warning],[data-state=stale]) .pin-body {stroke:var(--tone); stroke-width:1.15}
+.iso .pin:is([data-state=offline],[data-state=warning],[data-state=stale]) .pin-body {stroke:var(--strong-line,#cbd3de); stroke-width:1}
 .map .pin:hover .pin-body {stroke:var(--accent,var(--focus,#0066cc))}
 /* Match the leading alarm; hovering or focusing another fault takes precedence.
    The underlying pin keeps its bounds for scroll-to-equipment and keyboard use. */

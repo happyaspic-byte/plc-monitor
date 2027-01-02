@@ -1,41 +1,60 @@
 /* The active carrier stays visible without adding another toolbar row. */
 body:not(.stage) #jobRoute {display:none}
-#jobRoute {justify-self:end; min-width:0; max-width:100%}
+#jobRoute {justify-self:end; min-width:0; max-width:min(205px,100%)}
 #routeToggle {
-  background:var(--glass); box-shadow:var(--lift); border-radius:21px;
-  padding:9px 14px 9px 10px; gap:10px; max-width:100%; text-align:left;
+  background:transparent; box-shadow:none; border-radius:12px; color:var(--ink);
+  padding:6px 0 6px 4px; gap:8px; min-width:0; max-width:100%; text-align:left;
 }
-#routeToggle:is(:hover,[aria-expanded=true]) {background:var(--panel); box-shadow:var(--float)}
+#routeToggle:is(:hover,[aria-expanded=true],:focus-visible) {
+  background:color-mix(in srgb,var(--accent) 8%,transparent);
+}
 .cargo-symbol {
-  flex:none; display:grid; place-items:center; width:36px; height:36px;
-  border-radius:50%; color:var(--accent); background:var(--soft);
+  flex:none; display:grid; place-items:center; width:20px; height:20px;
+  border-radius:0; color:var(--accent); background:none;
 }
-.cargo-symbol .icon {width:21px; height:21px}
+.cargo-symbol .icon {width:19px; height:19px; stroke-width:1.7}
 .job-copy {display:grid; gap:2px; min-width:0; max-width:145px; line-height:1.24}
 .job-title,.job-progress {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; unicode-bidi:isolate}
 .job-title {font-size:14px; font-weight:670; letter-spacing:-.02em}
 .job-progress {color:var(--secondary); font-size:12px; font-weight:530; font-variant-numeric:tabular-nums}
 #routeToggle>.icon {color:var(--muted); width:15px; height:15px; transform:rotate(90deg)}
+#routeToggle:is(:hover,[aria-expanded=true])>.icon {color:var(--accent)}
 #routeToggle[aria-expanded=true]>.icon {transform:rotate(-90deg)}
 #jobSteps {
-  list-style:none; padding:7px; margin:0; width:min(272px,94vw); max-height:min(440px,58dvh);
-  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  list-style:none; padding:6px; margin:0;
+  width:min(272px,calc(100vw - 2*var(--gut) - 8px));
+  max-height:min(440px,58dvh); overflow:auto; overscroll-behavior:contain;
+  scrollbar-width:thin; border-radius:16px; z-index:8;
 }
-#jobSteps button {height:44px; gap:10px; width:100%; padding:0 10px; font-size:14px; font-weight:500; border-radius:14px}
-#jobSteps button:hover {background:var(--raised)}
+#jobSteps button {
+  height:44px; gap:10px; width:100%; padding:0 8px; text-align:left;
+  font-size:14px; font-weight:500; border-radius:10px;
+  background:transparent; box-shadow:none;
+}
+#jobSteps button:hover {background:color-mix(in srgb,var(--ink) 6%,transparent)}
 #jobSteps [aria-current] {background:var(--soft); color:var(--accent)}
-#jobSteps b {margin-left:auto; font-size:13px; font-weight:650}
-#jobSteps .icon {width:16px; height:16px; color:var(--secondary)}
-.stop-number {display:grid; place-items:center; width:25px; height:25px; border-radius:50%; background:var(--control); font-size:12px; font-weight:650}
-[aria-current] .stop-number {background:var(--blue); color:white}
+#jobSteps [aria-current]:hover {background:var(--soft)}
+#jobSteps button>span:not(.stop-number) {min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#jobSteps b {margin-left:auto; color:var(--secondary); font-size:13px; font-weight:650}
+#jobSteps [aria-current] b,#jobSteps [aria-current] .stop-number {color:var(--accent)}
+#jobSteps .icon {width:16px; height:16px; color:var(--muted)}
+#jobSteps button:is(:hover,[aria-current]) .icon {color:var(--accent)}
+.stop-number {
+  display:grid; place-items:center; width:18px; height:18px; border-radius:0;
+  background:none; color:var(--muted); font-size:12px; font-weight:650; font-variant-numeric:tabular-nums;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #routeToggle>.icon {transition:transform .18s cubic-bezier(.2,.7,.25,1), color .14s}
+}
 @media (max-width:1100px) {
-  #routeToggle {padding:8px 10px; gap:6px; border-radius:17px}
-  .cargo-symbol {width:30px; height:30px}
-  .cargo-symbol .icon {width:18px; height:18px}
+  #routeToggle {padding:5px 0 5px 3px; gap:7px}
+  .cargo-symbol {width:18px; height:18px}
+  .cargo-symbol .icon {width:17px; height:17px}
 }
 @media (max-width:760px) {
-  #routeToggle {padding:6px 8px; gap:5px}
+  #routeToggle {padding:4px 0 4px 2px; gap:6px}
   .job-title {font-size:13px}
   #routeToggle>.icon {width:13px}
 }
 @media (max-width:420px) {.cargo-symbol {display:none}}
+@media (max-width:374px) {#jobRoute {max-width:125px}}

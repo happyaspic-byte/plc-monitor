@@ -1,21 +1,21 @@
 /* Interior records: live alarms, inventory/history tables, device drawer.
    Uses surface and state tokens from app.css. Load after app.css. */
 
-/* Shared status glyph and label: soft tonal capsules, legible in both themes. */
+/* Shared status glyph and label: typographic marker, no decorative pill. */
 #alarms .badge,
 .table-wrap .badge,
 .detail-body .badge {
   display: inline-flex;
   align-items: center;
-  gap: .35em;
+  gap: .32em;
   height: auto;
-  padding: .18em .58em .18em .5em;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: var(--pale, var(--raised));
-  color: color-mix(in srgb, var(--tone, var(--secondary)) 88%, var(--ink));
+  border-radius: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--tone, var(--secondary)) 90%, var(--ink));
   font-family: var(--font);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -.01em;
@@ -146,16 +146,6 @@
   background: var(--line);
   pointer-events: none;
   z-index: 0;
-}
-#alarms .alarm-row[data-state="fault"]::before {
-  content: '';
-  position: absolute;
-  inset: 14% auto 14% 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--fault);
-  z-index: 1;
-  pointer-events: none;
 }
 #alarms .alarm {
   display: flex;
@@ -732,9 +722,9 @@
   display: inline-flex;
   align-items: center;
   height: auto;
-  padding: .2em .68em;
+  padding: 2px 7px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--pale, var(--raised));
   color: color-mix(in srgb, var(--tone, var(--accent)) 88%, var(--ink));
   font-family: var(--font);

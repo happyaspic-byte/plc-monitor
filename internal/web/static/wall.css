@@ -44,8 +44,8 @@
   .wall #clock {font-size:18px}
 }
 @media (prefers-reduced-motion:no-preference) {
-  .wall.stage :is(#cameraTools,#layout .panel-head,.map-actions,.utility,#telemetryToggle) {transition:opacity .2s ease-out}
+  .wall.stage :is(#dockBar,#locator,.utility,#telemetryToggle) {transition:opacity .2s ease-out}
 }
-.wall.stage.controls-idle :is(#cameraTools,#layout .panel-head,.map-actions,.utility,#telemetryToggle) {opacity:0; pointer-events:none}
-.wall.stage.controls-idle #layout.large .panel-head {opacity:1}
-.wall.stage.controls-idle #layout.large .switch {visibility:hidden}
+.wall.stage.controls-idle :is(#dockBar,#locator,.utility,#telemetryToggle) {opacity:0; pointer-events:none}
+.wall.stage.controls-idle #layout.large #dockBar {opacity:1; background:transparent; box-shadow:none; backdrop-filter:none}
+.wall.stage.controls-idle #layout.large :is(.switch,#cameraTools,.map-actions) {visibility:hidden}

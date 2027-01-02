@@ -1,12 +1,11 @@
-/* Match the viewer to the window, leaving room for all projected labels.
-   The three dock groups share a baseline outside the canvas, including in 3D. */
+/* Keep the dock outside the drawing so it cannot cover projected labels. */
 #overview {
   display:grid; grid-template-columns:minmax(0,1fr) clamp(342px,24vw,450px);
   gap:var(--gap); min-width:0;
 }
 #layout {
   container-type:inline-size; display:grid; min-height:0; position:relative;
-  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto auto minmax(0,1fr) auto;
   background:var(--raised); padding-bottom:14px;
 }
@@ -45,116 +44,108 @@ body:has(.large),body:has(dialog[open]) {overflow:hidden}
 .stage main,.wall main {flex:auto; min-height:0; display:flex; flex-direction:column}
 .stage main {padding:0; flex:1}
 .stage main>:not(#overview),.wall main>:not(#overview) {flex:none}
-.stage .status-strip {padding:0 var(--gut) 6px}
+.stage .status-strip {padding:0 var(--gut) 4px}
 .stage .alerts {padding-inline:var(--gut)}
-.stage .header-inner {padding-block:16px}
-.stage .header-inner .tools {gap:10px}
-.stage #stageTools {gap:8px}
-#stageTools button,#moreToggle {background:var(--frost); box-shadow:var(--lift)}
-#stageTools button[aria-expanded=true] {color:white; background:var(--blue)}
+.stage .header-inner {padding-block:12px}
+.stage .header-inner .tools {gap:6px}
+.stage #stageTools {gap:4px}
+#stageTools button,#moreToggle {background:transparent; box-shadow:none}
+#stageTools button[aria-expanded=true] {color:var(--accent); background:var(--soft)}
 #telemetryToggle .icon {stroke-width:2}
 .stage #overview {flex:1; min-height:350px; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:0}
 .stage #overview:has(#rail:not([hidden])) {grid-template-columns:minmax(0,1fr) clamp(368px,27vw,720px)}
-.stage #layout {background:none; border-radius:0; padding-bottom:max(20px,env(safe-area-inset-bottom)); box-shadow:none}
+.stage #layout {background:none; border-radius:0; padding-bottom:max(18px,env(safe-area-inset-bottom)); box-shadow:none}
 .stage #layout.large {background:var(--scene)}
 .stage #drawing,.wall #drawing,#layout.large #drawing {height:auto; min-height:0; aspect-ratio:auto}
-.stage #rail {margin:12px var(--gut) max(20px,env(safe-area-inset-bottom)) 4px; background:var(--glass); box-shadow:var(--float); overflow:auto; border-radius:24px}
-.stage #rail .panel-head {gap:6px; min-height:62px}
+.stage #rail {margin:12px var(--gut) max(18px,env(safe-area-inset-bottom)) 4px; background:var(--glass); box-shadow:var(--float); overflow:auto; border-radius:18px}
+.stage #rail .panel-head {gap:6px; min-height:58px}
 .stage #rail .sort-note {display:none}
 .stage #alarms {min-height:130px}
 .stage :is(#trendStrip,#incidentStrip) {width:auto; margin:0 var(--gut) 12px; padding-inline:20px; background:var(--glass)}
 .stage footer,body:not(.stage) :is(#railClose,#orbitLeft,#orbitRight,#stageHint) {display:none}
 
-/* The viewer tools, unlike the markers, can use a stationary frosted surface. */
-#layout .panel-head,.map-actions,#cameraTools {display:flex; min-width:0; align-items:center; gap:8px; align-self:center; margin-top:7px}
-#layout .panel-head {grid-area:4/1; justify-self:start; margin-left:14px; min-height:0; gap:10px}
-#layout .subtle {order:1; color:var(--muted); font-size:12px; white-space:nowrap}
-#layout .switch,#cameraTools,.map-actions>.icon-btn,.view-options>#optionsToggle,#jump {
-  background:var(--frost); box-shadow:var(--float); backdrop-filter:var(--blur);
+/* One floating toolbar centered beneath the warehouse, separated by hairlines. */
+.map-foot {grid-area:4/1; display:flex; position:relative; justify-content:center; margin-top:8px; padding-inline:12px; min-width:0}
+#dockBar {
+  display:inline-flex; position:relative; align-items:center; justify-content:center; max-width:100%;
+  padding:4px; border-radius:14px; background:var(--frost); box-shadow:var(--float); backdrop-filter:var(--blur);
 }
-#layout .switch,#cameraTools {padding:5px; border-radius:32px}
-#layout .switch button {height:37px; padding-inline:12px; font-size:14px; gap:6px}
-#layout .switch [aria-pressed=true] {background:var(--ink); color:var(--panel); box-shadow:none}
-#cameraTools {grid-area:4/2; gap:2px; justify-self:center; padding-inline:7px}
-.map-foot {display:contents}
-#cameraTools button {font-size:14px; height:39px; color:var(--ink); border-radius:22px}
-#cameraTools .icon {width:19px; height:19px}
-#zoomReset {min-width:54px; font-weight:620; font-variant-numeric:tabular-nums; padding-inline:8px}
-#topView {padding:0 11px; gap:6px; position:relative; margin-right:12px}
-#topView::after {content:''; position:absolute; right:-8px; height:19px; border-right:1px solid var(--strong-line)}
-#cameraTools button:hover:not(:disabled),#viewOptions button:hover:not(:disabled) {color:var(--accent); background:var(--control)}
-.map-actions {grid-area:4/3; margin-right:14px; justify-self:stretch; justify-content:flex-end; gap:8px}
-.map-actions .icon-btn,#jump {height:45px; flex:none; color:var(--ink)}
-.map-actions .icon-btn {width:45px}
-#jump {border-radius:30px; color:var(--tone); font-size:14px; gap:6px; padding-inline:14px}
-.map-actions .icon-btn:hover,#optionsToggle[aria-expanded=true] {color:var(--accent); background:var(--panel)}
+#layout .panel-head,#cameraTools,.map-actions {display:inline-flex; min-width:0; align-items:center; gap:2px; min-height:0}
+#cameraTools::before,.map-actions::before {content:''; flex:none; height:20px; margin-inline:8px; border-left:1px solid var(--strong-line)}
+#layout .panel-head {gap:6px}
+#layout .subtle {order:1; color:var(--secondary); font-size:12px; font-weight:530; white-space:nowrap; padding-inline:2px 4px}
+#layout .switch {padding:0; background:none; border-radius:10px; gap:2px}
+#layout .switch button {height:34px; padding-inline:10px; font-size:13.5px; gap:5px; border-radius:9px}
+#layout .switch [aria-pressed=true] {background:var(--panel); color:var(--accent); font-weight:650}
+:root[data-theme=dark] #layout .switch [aria-pressed=true] {background:#3a3c43; color:#8bc8ff}
+#cameraTools button,.map-actions .icon-btn,#jump {height:34px; border-radius:9px; font-size:13.5px; color:var(--ink)}
+#cameraTools .icon-btn,.map-actions .icon-btn {width:34px}
+#cameraTools .icon,.map-actions .icon {width:18px; height:18px}
+#zoomReset {min-width:50px; font-weight:600; font-variant-numeric:tabular-nums; padding-inline:7px}
+#topView {padding:0 9px; gap:5px; position:relative; margin-right:8px}
+#topView::after {content:''; position:absolute; right:-5px; height:16px; border-right:1px solid var(--line)}
+#cameraTools button:hover:not(:disabled),.map-actions .icon-btn:hover,#optionsToggle[aria-expanded=true],#viewOptions button:hover:not(:disabled) {
+  color:var(--accent); background:var(--control);
+}
+#jump {color:var(--tone); gap:5px; padding-inline:9px; font-weight:620}
 #jump:hover {background:var(--pale)}
-#locator {font-size:13px; font-weight:520; color:var(--secondary); text-align:right; line-height:1.45; text-wrap:pretty}
-#locator:empty {display:none}
-.stage #layout:not(.large) .panel-head {margin-left:var(--gut)}
-.stage #layout:not(.large) .map-actions {margin-right:var(--gut)}
-#viewOptions {top:auto; bottom:calc(100% + 11px); width:min(285px,80vw); padding:8px; max-height:60dvh; overflow:auto; overscroll-behavior:contain; transform-origin:bottom right}
-#viewOptions h3 {padding:6px 10px 9px; margin:0; font-size:17px}
-#viewOptions button {display:flex; align-items:center; justify-content:start; width:100%; height:44px; padding-inline:10px; gap:10px; border-radius:14px; font-size:15px; font-weight:520}
+/* Hover feedback must not resize the canvas or move the hovered target. */
+#locator {
+  position:absolute; bottom:calc(100% + 6px); pointer-events:none; padding:4px 9px;
+  max-width:min(760px,95%); font-size:13px; font-weight:510; color:var(--ink); background:var(--glass);
+  border-radius:8px; text-align:center; line-height:1.4; text-wrap:pretty;
+}
+#locator:empty,.map-foot:has(#optionsToggle[aria-expanded=true]) #locator {display:none}
+.view-options {position:static}
+#viewOptions {top:auto; bottom:calc(100% + 8px); width:min(276px,100cqi - 24px); padding:6px; max-height:60dvh; overflow:auto; overscroll-behavior:contain; transform-origin:bottom right}
+#viewOptions h3 {padding:6px 10px 8px; margin:0; font-size:15px}
+#viewOptions button {display:flex; align-items:center; justify-content:start; width:100%; height:44px; padding-inline:10px; gap:10px; border-radius:10px; font-size:14px; font-weight:520}
 #viewOptions button[aria-pressed]::after {content:''; flex:none; margin-left:auto; width:36px; height:22px; border-radius:16px; background:radial-gradient(circle at 11px center,#fff 8.5px,transparent 9.5px),#88889180}
 #viewOptions button[aria-pressed=true]::after {background:radial-gradient(circle at 25px center,#fff 8.5px,transparent 9.5px),#27b95f}
 #siteSetup .icon:last-child {margin-left:auto; width:15px; color:var(--muted)}
-#stageHint {padding:10px; text-align:center; color:var(--muted); font-size:13px}
+#stageHint {padding:8px 10px; text-align:center; color:var(--muted); font-size:12.5px}
 
-@container (max-width:1160px) {
+@container (max-width:1040px) {
   #layout .switch .icon {display:none}
-  #layout .switch button {padding-inline:10px; font-size:13px}
-  #jump {padding:0; width:45px}
+  #layout .switch button {padding-inline:9px; font-size:13px}
+  #jump {padding:0; width:34px}
   #jump span {display:none}
   #locator {font-size:12px}
 }
-@container (max-width:880px) {
-  #layout .panel-head {grid-area:4/1/5/-1; margin-inline-start:10px}
-  .map-actions {grid-area:4/1/5/-1; justify-self:end; margin-inline-end:10px; max-width:calc(100% - 265px)}
-  #cameraTools {grid-area:5/1/6/-1}
+@container (max-width:680px) {
+  .map-foot {padding-inline:8px}
+  #dockBar {flex-wrap:wrap; row-gap:4px; column-gap:8px; padding:5px 7px; max-width:min(100%,390px)}
+  #cameraTools {order:3; flex-basis:100%; justify-content:center; padding-top:4px; border-top:1px solid var(--line)}
+  #cameraTools::before {display:none}
+  .map-actions::before {margin-inline:0 4px}
+  #layout .switch button {height:38px; padding-inline:8px; font-size:13px}
+  #cameraTools button,.map-actions .icon-btn,#jump {height:38px}
+  #cameraTools .icon-btn,.map-actions .icon-btn,#jump {width:38px}
 }
-@container (max-width:650px) {
-  #layout .panel-head {gap:5px; margin-inline-start:8px}
-  #layout .switch {padding:3px}
-  #layout .switch button {height:34px; padding-inline:8px; font-size:12px}
-  #layout .subtle {font-size:11px}
-  #layout .map-actions {margin-right:8px; gap:4px; max-width:none}
-  .map-actions .icon-btn,#jump {height:39px; width:39px}
-  #layout #cameraTools {grid-area:5/1/6/-1; padding:3px 6px}
-  #cameraTools button {font-size:13px}
-  #locator:not(:empty) {position:absolute; bottom:108px; inset-inline:8px; background:var(--glass); border-radius:16px; box-shadow:var(--lift); padding:5px 10px; width:fit-content; max-width:94%; margin:auto; text-align:center; pointer-events:none; z-index:1}
-}
-@container (max-width:410px) {
-  #layout .switch button {padding-inline:7px}
+@container (max-width:440px) {
   #layout:not(.large) .subtle {display:none}
-  #layout.large .panel-head {margin-left:3px; gap:3px}
-  #layout.large .subtle {max-width:29px; white-space:normal; text-align:center}
-  #layout.large .map-actions {gap:2px; margin-right:3px}
+  #layout.large .subtle {max-width:46px; white-space:normal; text-align:center; line-height:1.15}
   #layout.large #jump {display:none}
-  #viewOptions {right:-32px; max-width:calc(100cqi - 30px)}
-  #layout.large #viewOptions {right:-20px}
+  #dockBar {column-gap:4px; padding:4px 5px}
+  #viewOptions {right:0; max-width:100%}
 }
 @container (max-width:354px) {
-  #cameraTools .icon-btn {width:36px}
-  #topView {padding-inline:8px}
+  #cameraTools .icon-btn,.map-actions .icon-btn,#jump {width:32px}
+  #topView {padding-inline:6px; margin-right:4px}
   #topView .icon {display:none}
-  #layout .switch button {padding-inline:5px}
-  #layout .panel-head {gap:2px}
-  .map-actions .icon-btn,#jump {width:34px; height:36px}
-  #layout:not(.large) .map-actions {margin-right:5px}
-  #layout:not(.large) .panel-head {margin-left:5px}
+  #layout .switch button {padding-inline:6px; font-size:12px}
 }
 @media (min-width:1850px) {
-  .stage .panel-head,.stage .map-actions,.stage #cameraTools {zoom:1.12}
+  .stage #dockBar {zoom:1.12}
   .stage #rail .panel-head {zoom:1}
 }
 @media (min-width:2600px) and (min-height:1400px) {
-  .stage :is(.header-inner,.status-strip),.stage #layout .panel-head,.stage .map-actions,.stage #cameraTools {zoom:1.55}
+  .stage :is(.header-inner,.status-strip),.stage #dockBar {zoom:1.55}
   .stage #rail .panel-head {zoom:1.4}
 }
 @media (min-width:1011px) and (max-height:830px) {
-  .stage .header-inner {padding-block:10px}
-  .stage .metric {min-height:49px; font-size:12px}
+  .stage .header-inner {padding-block:9px}
+  .stage .metric {min-height:46px; font-size:12px}
   .stage .metric b {font-size:21px}
   .stage #layout {padding-bottom:11px}
   .stage #overview {min-height:310px}
@@ -164,7 +155,7 @@ body:has(.large),body:has(dialog[open]) {overflow:hidden}
   body:not(.stage) #alarms {height:auto; flex:auto; max-height:460px}
 }
 @media (max-width:1010px) {
-  .stage .header-inner {padding-block:12px}
+  .stage .header-inner {padding-block:10px}
   .stage .metric {flex-direction:row; gap:6px; min-height:38px}
   .stage .metric b {font-size:17px}
 }
@@ -175,7 +166,7 @@ body:has(.large),body:has(dialog[open]) {overflow:hidden}
   .stage #rail .panel-head {min-height:54px}
 }
 @media (max-width:760px) {
-  .stage .header-inner .tools,.stage #stageTools {gap:5px}
+  .stage .header-inner .tools,.stage #stageTools {gap:4px}
   .stage .status-strip {padding-bottom:0}
   .stage #layout {padding-bottom:max(12px,env(safe-area-inset-bottom))}
   .stage #overview {min-height:clamp(304px,48dvh,384px)}
@@ -183,7 +174,6 @@ body:has(.large),body:has(dialog[open]) {overflow:hidden}
   .stage #rail {max-height:none}
   .stage .metric {flex-direction:column-reverse; min-height:45px; gap:1px}
   .stage #summary .metric {min-width:0}
-  .stage #layout:not(.large) :is(.panel-head,.map-actions) {margin-inline:8px}
   #drawing {min-height:0; aspect-ratio:1.35; overscroll-behavior-y:auto}
   .map:not(.iso) {width:calc(max(100%,610px) * var(--zoom))}
 }

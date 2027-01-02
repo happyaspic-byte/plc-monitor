@@ -26,36 +26,36 @@
 .twin-leader-casing {
   fill: none;
   stroke: var(--leader-halo);
-  stroke-width: 4.6;
+  stroke-width: 4.2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: .94;
+  opacity: .86;
 }
 .twin-leader-path {
   fill: none;
   stroke: var(--tone, var(--muted, #58677c));
-  stroke-width: 1.9;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .twin-leader-dot {
   fill: var(--tone, var(--muted, #58677c));
   stroke: var(--leader-halo);
-  stroke-width: 2.2;
+  stroke-width: 1.8;
 }
 /* Secondary alerts cross both the steel trusses and the pale floor. */
-.twin-leader:is([data-state=warning], [data-state=offline], [data-state=stale]) .twin-leader-casing { stroke-width: 5.4; }
-.twin-leader:is([data-state=warning], [data-state=offline], [data-state=stale]) .twin-leader-path { stroke-width: 2.3; }
-.twin-leader:is([data-state=warning], [data-state=offline], [data-state=stale]) .twin-leader-dot { r: 4.2; }
-.twin-leader.is-linked .twin-leader-casing { stroke-width: 5.4; }
-.twin-leader.is-linked .twin-leader-path { stroke-width: 2.5; }
-.twin-leader.is-primary .twin-leader-path { stroke-width: 2.3; }
-.twin-leader[data-state=fault] .twin-leader-casing { stroke-width: 5.8; }
-.twin-leader[data-state=fault] .twin-leader-path { stroke-width: 2.6; }
-.twin-leader[data-state=fault] .twin-leader-dot { r: 4.6; stroke-width: 2.4; }
+.twin-leader:is([data-state=warning], [data-state=offline], [data-state=stale]) .twin-leader-casing { stroke-width: 4.8; }
+.twin-leader:is([data-state=warning], [data-state=offline], [data-state=stale]) .twin-leader-path { stroke-width: 1.9; }
+.twin-leader:is([data-state=warning], [data-state=offline], [data-state=stale]) .twin-leader-dot { r: 3.9; }
+.twin-leader.is-linked .twin-leader-casing { stroke-width: 4.8; }
+.twin-leader.is-linked .twin-leader-path { stroke-width: 2.1; }
+.twin-leader.is-primary .twin-leader-path { stroke-width: 1.9; }
+.twin-leader[data-state=fault] .twin-leader-casing { stroke-width: 5.2; }
+.twin-leader[data-state=fault] .twin-leader-path { stroke-width: 2.2; }
+.twin-leader[data-state=fault] .twin-leader-dot { r: 4.2; stroke-width: 2; }
 .twin-leader.is-linked[data-state=normal],
 .twin-leader.is-linked[data-state=unknown] { --tone: var(--accent); }
-.twin-leader.is-dim .twin-leader-casing { opacity: .55; }
+.twin-leader.is-dim .twin-leader-casing { opacity: .5; }
 
 .twin-tag {
   position: absolute;
@@ -71,12 +71,13 @@
   max-width: calc(100% - 20px);
   margin: 0;
   padding: 3px 9px 3px 7px;
-  border: 1px solid color-mix(in srgb, var(--tone, var(--unknown, #677487)) 48%, var(--strong-line, #cbd3de));
-  border-radius: 10px;
+  border: 1px solid var(--line, #e5e5ea);
+  border-radius: 9px;
+  /* Solid --glass token, never backdrop-filter: labels move every frame. */
   background: var(--glass, var(--panel, #fff));
   color: var(--ink, #1d1d1f);
   box-shadow: var(--lift, 0 1px 1px #00000014, 0 4px 12px -4px #00000024);
-  font: 650 12.5px/1.15 var(--font, system-ui, sans-serif);
+  font: 560 12.5px/1.15 var(--font, system-ui, sans-serif);
   letter-spacing: -.01em;
   white-space: nowrap;
   text-align: left;
@@ -88,7 +89,7 @@
 .twin-tag[hidden] { display: none !important; }
 .twin-tag.is-offscreen { visibility: hidden; pointer-events: none; }
 .twin-tag:focus-visible { outline: 2px solid var(--focus, #2061e5); outline-offset: 2px; z-index: 4; }
-.twin-tag:not(.has-detail):not([data-state=fault]):not(.is-offscreen):hover { border-color: var(--tone, var(--strong-line)); }
+.twin-tag:not(.has-detail):not([data-state=fault]):not(.is-offscreen):hover { border-color: var(--strong-line, #cbd3de); }
 
 .twin-line {
   display: inline-flex;
@@ -105,7 +106,6 @@
   border-radius: 50%;
   overflow: visible;
   pointer-events: none;
-  background: var(--pale, color-mix(in srgb, var(--tone, var(--unknown, #677487)) 12%, transparent));
   color: var(--tone, var(--unknown, #677487));
   fill: none;
   stroke: currentColor;
@@ -117,7 +117,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font: 700 13px/1 var(--font, system-ui, sans-serif);
+  font: 630 13px/1 var(--font, system-ui, sans-serif);
   letter-spacing: -.015em;
   font-variant-numeric: tabular-nums;
   color: var(--ink, #1d1d1f);
@@ -125,7 +125,7 @@
 .twin-tag-state {
   flex: none;
   color: var(--tone, var(--unknown, #677487));
-  font: 700 12px/1.15 var(--font, system-ui, sans-serif);
+  font: 590 12px/1.15 var(--font, system-ui, sans-serif);
   letter-spacing: 0;
   white-space: nowrap;
 }
@@ -138,54 +138,43 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--tone, var(--fault, #cb233b));
-  font: 700 11.5px/1.3 var(--font, system-ui, sans-serif);
+  font: 560 11.5px/1.3 var(--font, system-ui, sans-serif);
   letter-spacing: 0;
 }
 .twin-tag-note[hidden] { display: none !important; }
 
 /* Neutral equipment is only shown with linked/filter/all, and stays quiet. */
-.twin-tag:is([data-state=normal], [data-state=unknown]) {
-  border-color: var(--line, #e5e5ea);
-}
 .twin-tag:is([data-state=normal], [data-state=unknown]) .twin-tag-id {
   color: var(--secondary, #445268);
   font-weight: 600;
-}
-.twin-tag.is-linked:is([data-state=normal], [data-state=unknown]) {
-  border-color: var(--accent, #0066cc);
 }
 .twin-tag.is-linked:is([data-state=normal], [data-state=unknown]) .twin-tag-id {
   color: var(--ink, #1d1d1f);
 }
 .twin-tag.is-carrier[data-state=normal], .twin-leader.is-carrier[data-state=normal] {
   --tone: var(--accent);
-  border-color: var(--accent);
 }
-.twin-tag.is-match { border-color: var(--tone, var(--strong-line)); }
+.twin-tag.is-match { border-color: var(--strong-line, #cbd3de); }
 .twin-tag.is-match .twin-tag-id { color: var(--ink, #1d1d1f); }
 
-/* Active exceptions get a full-strength tone edge; fault keeps a floating
-   callout with a filled fault glyph until its inline detail opens. */
-.twin-tag:is([data-state=warning], [data-state=offline], [data-state=stale]) {
-  border-color: var(--tone);
-}
-.twin-tag[data-state=fault]:not(.has-detail) {
-  border-color: var(--fault, #cb233b);
-  box-shadow: var(--float, 0 2px 4px #0000001a, 0 14px 32px -12px #00000047);
+/* Keep the status color in the glyph, text and leader, not the entire edge. */
+.twin-tag[data-state=fault], .twin-tag.is-primary, .twin-tag.is-linked {
+  box-shadow: var(--float);
 }
 .twin-tag[data-state=fault]:not(.has-detail) .twin-tag-id { color: var(--fault, #cb233b); }
 .twin-tag[data-state=fault] .twin-glyph {
   background: var(--fault, #cb233b);
   color: var(--panel, #fff);
+  stroke-width: 1.9;
 }
 
 .twin-tag.is-dim { opacity: .3; }
 .twin-tag.is-dim.is-linked,
 .twin-tag.is-dim:focus-visible { opacity: 1; }
 .twin-tag.is-primary { z-index: 2; }
-.twin-tag.is-linked { outline: 2px solid var(--accent, var(--focus, #0066cc)); outline-offset: 2px; z-index: 3; }
-.twin-tag.is-primary:not(.has-detail):not(.is-linked) {
-  box-shadow: 0 0 0 1.5px var(--tone, var(--accent, #0066cc)), var(--float, 0 2px 4px #0000001a, 0 14px 32px -12px #00000047);
+.twin-tag.is-linked {
+  border-color: var(--strong-line);
+  z-index: 3;
 }
 
 /* Inline detail is reserved for the primary or linked fault. Long causes are
@@ -196,16 +185,11 @@
   min-height: 0;
   max-width: min(300px, calc(100% - 20px));
   padding: 6px 10px 7px;
-  border-width: 1px;
-  border-color: var(--tone, var(--fault, #cb233b));
-  border-radius: 14px;
-  background: var(--panel, #fff);
-  color: var(--ink, #1d1d1f);
+  border-radius: 12px;
   white-space: normal;
-  box-shadow: var(--float, 0 2px 4px #0000001a, 0 14px 32px -12px #00000047);
 }
 .twin-tag.has-detail .twin-line { gap: 6px; }
-.twin-tag.has-detail .twin-tag-id { color: var(--tone, var(--fault, #cb233b)); font-weight: 700; }
+.twin-tag.has-detail .twin-tag-id { color: var(--tone, var(--fault, #cb233b)); font-weight: 690; }
 .twin-tag.has-detail .twin-glyph { width: 18px; height: 18px; }
 .twin-tag.has-detail .twin-tag-note { margin-top: 0; }
 .twin-detail {
@@ -225,7 +209,7 @@
   max-height: 2.8em;
   overflow: hidden;
   text-overflow: ellipsis;
-  font: 600 12.5px/1.4 var(--font, system-ui, sans-serif);
+  font: 510 12.5px/1.4 var(--font, system-ui, sans-serif);
   letter-spacing: -.01em;
   color: var(--ink, #1d1d1f);
   white-space: normal;
@@ -239,7 +223,7 @@
     min-height: 25px;
     max-width: calc(100% - 10px);
     padding: 3px 8px 3px 6px;
-    border-radius: 9px;
+    border-radius: 8px;
   }
   .twin-glyph { width: 16px; height: 16px; }
   .twin-tag-id { font-size: 11.5px; }
@@ -247,7 +231,7 @@
   .twin-tag.has-detail {
     max-width: min(250px, calc(100% - 24px));
     padding: 5px 9px 6px;
-    border-radius: 12px;
+    border-radius: 11px;
   }
   .twin-tag.has-detail .twin-glyph { width: 17px; height: 17px; }
   .twin-detail-cause { font-size: 12px; line-height: 1.38; max-height: 2.76em; }
@@ -266,7 +250,7 @@
   .twin-tag {
     min-height: 31px;
     padding: 4px 12px 4px 9px;
-    border-radius: 12px;
+    border-radius: 11px;
   }
   .twin-glyph { width: 19px; height: 19px; }
   .twin-tag-id { font-size: 14px; }
@@ -274,7 +258,7 @@
   .twin-tag.has-detail {
     max-width: min(340px, calc(100% - 20px));
     padding: 8px 13px 9px;
-    border-radius: 15px;
+    border-radius: 13px;
   }
   .twin-tag.has-detail .twin-glyph { width: 20px; height: 20px; }
   .twin-detail-cause { max-width: 100%; font-size: 14px; }
@@ -282,7 +266,7 @@
 @media (min-width: 3000px) {
   .wall .twin-tag-id, .wall .twin-detail-cause {font-size:23px}
   .wall .twin-tag-state, .wall .twin-tag-note {font-size:20px}
-  .wall .twin-tag {padding:9px 16px; max-width: min(520px, calc(100% - 32px)); border-radius:14px}
+  .wall .twin-tag {padding:9px 16px; max-width: min(520px, calc(100% - 32px)); border-radius:12px}
   .wall .twin-detail-cause {font-size:23px; max-height: 2.8em}
   .wall .twin-leader-casing {stroke-width: 7}
   .wall .twin-leader-path {stroke-width: 3.4}
