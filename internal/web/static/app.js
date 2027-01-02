@@ -24,6 +24,7 @@ const renderRoute = routeDisplay($('jobRoute'));
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const motionButtons = [$('motionToggle'), $('faultToggle')];
 function configureMotion() {
+  $('stageHint').textContent = reduceMotion.matches ? '시스템의 동작 줄이기 설정이 켜져 있습니다.' : '드래그로 회전 · 휠로 확대';
   for (const button of motionButtons) {
     const enabled = !reduceMotion.matches && button.dataset.off !== 'true';
     button.disabled = reduceMotion.matches;
@@ -42,7 +43,7 @@ function setTheme(theme) {
   const light = theme === 'light';
   document.documentElement.dataset.theme = theme;
   twin?.theme(!light);
-  document.querySelector('meta[name=theme-color]').content = light ? '#ffffff' : '#11161f';
+  document.querySelector('meta[name=theme-color]').content = light ? '#f5f5f7' : '#101012';
   const btn = $('theme');
   btn.title = light ? '어두운 화면으로 전환' : '밝은 화면으로 전환';
   btn.setAttribute('aria-label',btn.title);
@@ -61,6 +62,32 @@ document.querySelector('.skip').onclick = event => {
   event.preventDefault();
   $('main').focus();
 };
+
+// Native buttons keep their tab order; a disclosure never traps focus.
+const disclosures = document.querySelectorAll('.disclosure > button[aria-controls]');
+function closeMenus(except) {
+  for (const button of disclosures) {
+    if (button !== except && panelOpen(button.id)) button.setAttribute('aria-expanded','false');
+  }
+}
+for (const button of disclosures) {
+  button.onclick = () => {
+    closeMenus(button);
+    button.setAttribute('aria-expanded', String(!panelOpen(button.id)));
+    if (button.id === 'routeToggle' && panelOpen(button.id)) {
+      $('jobSteps').querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
+    }
+  };
+}
+for (const type of ['pointerdown','focusin']) {
+  document.addEventListener(type, event => closeMenus(event.target.closest('.disclosure')?.firstElementChild));
+}
+$('utilities').addEventListener('click', () => {
+  if (!panelOpen('moreToggle')) return;
+  closeMenus();
+  $('moreToggle').focus({preventScroll:true});
+});
+matchMedia('(max-width: 760px)').addEventListener('change', () => closeMenus());
 
 const site = siteEditor(() => devices, () => drawMap('floor'));
 const map = viewport($('drawing'), $('zoomIn'), $('zoomOut'), $('zoomReset'), locate);
@@ -175,13 +202,14 @@ async function drawMap(mode) {
   $('layout').querySelector('h2').textContent = three ? '3D 창고' : topology ? '제어 토폴로지' : custom ? '현장 배치도' : '창고 조감도';
   $('floor').querySelector('span').textContent = site.active ? '내 도면' : '조감도';
   $('showIDs').hidden = topology || custom;
+  $('viewOptions').querySelector('h3').textContent = three ? '3D 보기 설정' : '보기 설정';
   overlayContext();
   map.setTwin(twin);
   highlightFilter();
 }
 function enlarge(on) {
   $('layout').classList.toggle('large',on);
-  for (const el of document.querySelectorAll('header,.page-title,#summary,#rail,#inventory,#trendStrip,#incidentStrip,footer,.skip')) el.inert = on;
+  for (const el of document.querySelectorAll('header,.status-strip,#rail,#inventory,#trendStrip,#incidentStrip,footer,.skip')) el.inert = on;
   $('enlarge').focus({preventScroll:true});
   overlayContext();
   const btn = $('enlarge');
@@ -214,6 +242,10 @@ function stageLayout() {
   }
   $('rail').hidden = stage && !panelOpen('alarmsToggle');
   $('motionBar').hidden = !stage || snapshot.mode === 'idle';
+  if (!stage) {
+    $('jobRoute').hidden = true;
+    $('routeToggle').setAttribute('aria-expanded', 'false');
+  }
   if (stage) {
     const empty = !snapshot.devices.some(d=>d.trends?.length) && !(wall && snapshot.history.length);
     const toggle = $('telemetryToggle');
@@ -269,6 +301,7 @@ $('status').onchange = () => {
 $('reset').onclick = () => resetFilters();
 
 function page() {
+  closeMenus();
   const target = location.hash.slice(1);
   view = wall ? 'overview' : ['history','devices'].includes(target) ? target : 'overview';
   for (const link of document.querySelectorAll('nav a')) {
@@ -278,6 +311,7 @@ function page() {
   $('overview').hidden = !snapshot || view !== 'overview';
   if (view !== 'overview') twin?.settle();
   stageLayout();
+  if (twin && snapshot && view === 'overview') renderRoute(devices, snapshot, document.body.classList.contains('paused'));
   $('inventory').hidden = !snapshot || view === 'overview';
   $('summary').hidden = !snapshot || view === 'history';
   const title = {overview:'자동창고',devices:'설비 목록',history:'알람 이력'}[view];
@@ -394,6 +428,10 @@ document.addEventListener('click', event => {
   const id = assetID(el);
   if (!devices?.has(id)) return;
   if (el.dataset.locate) {
+    if ($('jobSteps').contains(el)) {
+      closeMenus();
+      $('routeToggle').focus({preventScroll:true});
+    }
     if ($('status').value && $('status').value !== devices.get(id).status) {
       $('status').value = '';
       highlightFilter();
@@ -415,6 +453,12 @@ document.addEventListener('keydown', event => {
     event.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
   }
   if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  for (const button of disclosures) {
+    if (!panelOpen(button.id)) continue;
+    closeMenus();
+    button.focus({preventScroll:true});
+    return;
+  }
   if ($('layout').classList.contains('large')) enlarge(false);
   else if (map.target) map.home();
   else if (twin && view === 'overview' && panelOpen('alarmsToggle')) $('railClose').click();
@@ -559,7 +603,7 @@ function clock() {
   $('clock').textContent = time(new Date());
   if (wall && twin && performance.now() - lastInput >= wallIdleMs &&
       !document.body.classList.contains('controls-idle') && !document.activeElement?.matches(':focus-visible') &&
-      !document.querySelector('dialog[open]')) {
+      !document.querySelector('dialog[open],.disclosure > [aria-expanded=true]')) {
     document.body.classList.add('controls-idle');
   }
   if (stream && stream.readyState !== EventSource.CLOSED && Date.now() - lastSeen > 25000) reconnect();

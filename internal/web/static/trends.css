@@ -37,7 +37,7 @@
   font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
-  letter-spacing: 0;
+  letter-spacing: -.01em;
   text-align: left;
   white-space: normal;
   cursor: pointer;
@@ -73,6 +73,14 @@
   background: var(--raised);
 }
 
+#trendStrip .trend-card.is-linked {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+#trendStrip .trend-card.is-linked .trend-card-id {
+  color: var(--accent);
+}
+
 #trendStrip .trend-card-copy {
   display: flex;
   flex-direction: column;
@@ -94,9 +102,9 @@
   overflow: hidden;
   color: var(--secondary);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
   line-height: 1.3;
-  letter-spacing: 0;
+  letter-spacing: -.005em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -104,20 +112,21 @@
 #trendStrip .trend-card-id {
   flex: none;
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 500;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1.35;
-  letter-spacing: .01em;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 #trendStrip .trend-card-state {
   flex: none;
   margin-inline-start: 4px;
-  color: var(--tone);
+  color: color-mix(in srgb, var(--tone) 88%, var(--ink));
   font-size: 11.5px;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.35;
   letter-spacing: 0;
   white-space: nowrap;
@@ -138,9 +147,9 @@
   color: var(--ink);
   font-family: var(--font);
   font-size: clamp(27px, 2.15vw, 35px);
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.05;
-  letter-spacing: -.04em;
+  letter-spacing: -.045em;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -149,8 +158,8 @@
 #trendStrip .trend-card-unit {
   flex: none;
   color: var(--secondary);
-  font-size: 13.5px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0;
   white-space: nowrap;
@@ -178,7 +187,7 @@
   height: auto;
   color: var(--secondary);
   font-size: inherit;
-  font-weight: 650;
+  font-weight: 600;
   line-height: inherit;
   white-space: nowrap;
 }
@@ -203,8 +212,9 @@
 
 #trendStrip .trend-card-time time {
   color: var(--secondary);
-  font-family: var(--mono);
+  font-family: var(--font);
   font-size: 11.5px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
@@ -270,7 +280,7 @@
 .trend-spark-line {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 1.6;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -279,7 +289,7 @@
 .trend-spark-dot {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 2.8;
+  stroke-width: 3.2;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
@@ -526,9 +536,9 @@ body.paused #trendStrip .trend-card-value {
   }
 }
 
-/* Device detail trends */
+/* Device detail trends: one grouped inset list inside the drawer. */
 .detail-body .trend-details {
-  margin-top: 24px;
+  margin-top: 26px;
   min-width: 0;
 }
 
@@ -548,7 +558,7 @@ body.paused #trendStrip .trend-card-value {
   font-size: 14px;
   font-weight: 700;
   line-height: 1.4;
-  letter-spacing: -.01em;
+  letter-spacing: -.02em;
 }
 
 .trend-previous-tag,
@@ -556,14 +566,16 @@ body.paused #trendStrip .trend-card-value {
   display: inline-flex;
   align-items: center;
   height: auto;
-  padding: 0;
+  padding: .2em .68em;
   border: 0;
-  border-radius: 0;
-  background: none;
-  color: var(--tone, var(--accent));
-  font-size: 12px;
-  font-weight: 650;
+  border-radius: 999px;
+  background: var(--pale, var(--raised));
+  color: color-mix(in srgb, var(--tone, var(--accent)) 88%, var(--ink));
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 600;
   line-height: 1.4;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
@@ -573,14 +585,15 @@ body.paused #trendStrip .trend-card-value {
   color: var(--secondary);
   font-size: 12.5px;
   font-weight: 400;
-  line-height: 1.6;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 .trend-section-note time {
   color: var(--secondary);
-  font-family: var(--mono);
-  font-size: 11.5px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -588,11 +601,15 @@ body.paused #trendStrip .trend-card-value {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--lift, inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent));
+  overflow: hidden;
 }
 
 .trend-series {
   min-width: 0;
-  padding: 14px 0;
+  padding: 14px;
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0;
@@ -602,7 +619,7 @@ body.paused #trendStrip .trend-card-value {
 
 .trend-series:first-child {
   border-top: 0;
-  padding-top: 2px;
+  padding-top: 14px;
 }
 
 .trend-series-head {
@@ -625,9 +642,9 @@ body.paused #trendStrip .trend-card-value {
   color: var(--ink);
   font-family: var(--font);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.45;
-  letter-spacing: 0;
+  letter-spacing: -.01em;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -644,7 +661,7 @@ body.paused #trendStrip .trend-card-value {
 .trend-series-kind {
   color: var(--secondary);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1.4;
   white-space: nowrap;
 }
@@ -653,7 +670,7 @@ body.paused #trendStrip .trend-card-value {
   color: var(--ink);
   font-family: var(--font);
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
@@ -663,7 +680,7 @@ body.paused #trendStrip .trend-card-value {
   margin-left: 4px;
   color: var(--secondary);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   letter-spacing: 0;
 }
 
@@ -701,7 +718,7 @@ body.paused #trendStrip .trend-card-value {
   padding-top: 8px;
   border-top: 1px solid var(--line);
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -724,7 +741,7 @@ body.paused #trendStrip .trend-card-value {
 .trend-series-facts dt {
   flex: none;
   color: var(--muted);
-  font-weight: 550;
+  font-weight: 500;
   word-break: keep-all;
 }
 
@@ -740,7 +757,7 @@ body.paused #trendStrip .trend-card-value {
 
 .trend-series-facts time {
   color: var(--secondary);
-  font-family: var(--mono);
+  font-family: var(--font);
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1.45;
@@ -768,7 +785,10 @@ body.paused .trend-details .trend-series-value {
 
 @media (max-width: 420px) {
   .trend-series {
-    padding: 12px 0;
+    padding: 12px;
+  }
+  .trend-series:first-child {
+    padding-top: 12px;
   }
 
   .trend-series-head {

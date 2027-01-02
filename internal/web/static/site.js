@@ -136,6 +136,7 @@ export function siteEditor(devices, changed) {
     file.value = '';
     if (bitmap !== applied?.bitmap) bitmap?.close();
     preview.width = 0;
+    $('optionsToggle').focus({preventScroll:true});
   });
   $('applySite').onclick = () => {
     if (applied?.bitmap !== bitmap) applied?.bitmap.close();

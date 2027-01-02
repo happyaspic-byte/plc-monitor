@@ -11,8 +11,10 @@ const lines = {
   plus: 'M4 12h16M12 4v16',
   minus: 'M4 12h16',
   target: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5m0 12v5M1 12h5m12 0h5M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
-  dashboard: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  list: 'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M3 9h18M3 14h18M9 9v11',
+  more: 'M5 12h.1M12 12h.1M19 12h.1',
+  sliders: 'M3 7h2m6 0h10M3 17h10m6 0h2M11 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M19 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  parcel: 'M4 6.5 12 2l8 4.5v11L12 22l-8-4.5zM4 6.5l8 4.5 8-4.5M12 11v11M8 4.25l8 4.5v4',
+  list: 'M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1',
   history: 'M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l3 2',
   monitor: 'M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2M12 17v4M8 21h8',
   map: 'm3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
@@ -39,5 +41,5 @@ const lines = {
 };
 
 export function icon(name) {
-  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${lines[name]}"/></svg>`;
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${lines[name]}"/></svg>`;
 }

@@ -533,6 +533,10 @@ export function twinLabels(root) {
     if (sizeChanged) dirty = true;
   }
 
+  // A late local font swap changes the measured widths even if the canvas
+  // has not been resized. Recompute before the next frame is projected.
+  const fontsChanged = () => { dirty = true; };
+  document.fonts?.addEventListener('loadingdone', fontsChanged);
   function measureEntries() {
     let retry = false;
     for (const entry of entries.values()) {
@@ -762,6 +766,7 @@ export function twinLabels(root) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    document.fonts?.removeEventListener('loadingdone', fontsChanged);
     layer.remove();
     entries.clear();
   }

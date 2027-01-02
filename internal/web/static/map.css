@@ -86,32 +86,35 @@ g.body {--face:var(--paint); --top:var(--roof); --side:var(--edge)}
 .tree .topo-junction {fill:var(--muted)}
 .map .pin {cursor:pointer; outline:none}
 .pin-hit {fill:transparent}
-.pin-focus {fill:none; stroke:var(--focus); stroke-width:2; opacity:0}
-.pin-body {fill:var(--panel); stroke:var(--strong-line); stroke-width:1}
-.pin-id {fill:var(--ink); font:650 13.5px var(--mono); pointer-events:none}
-.pin-icon {color:var(--tone); fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; pointer-events:none}
+.pin-focus {fill:none; stroke:var(--accent,var(--focus,#0066cc)); stroke-width:2; opacity:0}
+.pin-body {fill:var(--glass,var(--panel,#fff)); stroke:var(--line,#e5e5ea); stroke-width:1}
+.pin-id {fill:var(--ink,#1d1d1f); font:700 13.5px var(--mono); letter-spacing:-.01em; pointer-events:none}
+.pin-icon {color:var(--tone,var(--unknown,#677487)); fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; pointer-events:none}
 .pin-icon .si {display:none}
 .pin[data-state=normal] .si-normal,.pin[data-state=warning] .si-warning,.pin[data-state=fault] .si-fault,
 .pin[data-state=offline] .si-offline,.pin[data-state=unknown] .si-unknown,.pin[data-state=stale] .si-stale {display:inline}
-.pin[data-state=fault] .pin-body {fill:#d92641; stroke:#d92641}
-.pin[data-state=fault] .pin-id {fill:white}
-.pin[data-state=fault] .pin-icon {color:white}
+.pin[data-state=fault] .pin-body {stroke:var(--fault,#cb233b); stroke-width:1.35}
+.pin[data-state=fault] .pin-id {fill:var(--fault,#cb233b)}
 .pin:is(.is-linked,.is-target,:focus-visible) .pin-focus {opacity:1}
-.iso .pin-body {filter:drop-shadow(0 2px 2px #182a4520)}
+.pin:focus-visible .pin-focus {stroke:var(--focus,#0071e3)}
+.iso .pin-body {filter:drop-shadow(0 1px 1.5px #00000029) drop-shadow(0 5px 9px #00000029)}
+:root[data-theme=dark] .iso .pin-body {filter:drop-shadow(0 1px 2px #00000080) drop-shadow(0 6px 12px #00000066)}
+.tree .pin-body {filter:drop-shadow(0 1px 2px #0000001f)}
 .leader {pointer-events:none}
 .leader line {stroke:var(--tone); stroke-width:1.55; stroke-linecap:round}
 .leader circle {fill:var(--tone); stroke:#fff; stroke-width:1.5}
 .iso .pin[data-state=fault] .leader line {stroke:var(--signal); stroke-width:2}
 .iso .pin[data-state=fault] .leader circle {r:5.5; stroke-width:2; fill:var(--signal)}
-.iso .pin:is([data-state=offline],[data-state=warning]) .pin-body {stroke:var(--tone)}
-.iso .pin[data-state=offline] .pin-id {fill:var(--offline)}
+.iso .pin:is([data-state=offline],[data-state=warning],[data-state=stale]) .pin-body {stroke:var(--tone); stroke-width:1.15}
+.map .pin:hover .pin-body {stroke:var(--accent,var(--focus,#0066cc))}
 /* Match the leading alarm; hovering or focusing another fault takes precedence.
    The underlying pin keeps its bounds for scroll-to-equipment and keyboard use. */
 .iso.labels .note-offset {transform:none}
 @media (min-width:701px) {
   .iso .note-offset {transform:none}
 }
-.iso .fault-note {overflow:visible; filter:drop-shadow(0 3px 5px #17264029)}
+.iso .fault-note {overflow:visible; filter:drop-shadow(0 1px 2px #0000001f) drop-shadow(0 8px 18px #00000038)}
+:root[data-theme=dark] .iso .fault-note {filter:drop-shadow(0 2px 4px #00000066) drop-shadow(0 10px 22px #00000073)}
 .iso .pin[data-state=fault].is-linked,
 .iso:not(:has(.pin[data-state=fault].is-linked)) .primary-fault:not(.is-dim) {
   --note-display:block; --tag-opacity:0;
@@ -120,16 +123,20 @@ g.body {--face:var(--paint); --top:var(--roof); --side:var(--edge)}
 .iso .pin .tag {opacity:var(--tag-opacity,1); transform:scale(1.15)}
 .fault-card {
   display:grid; grid-template-columns:minmax(0,1fr) auto; height:100%; padding:5px 10px;
-  background:var(--panel); border-radius:9px; color:var(--ink); align-items:center;
+  background:var(--panel,#fff); border:1px solid color-mix(in srgb,var(--fault,#cb233b) 30%,var(--line,#e5e5ea));
+  border-radius:12px; color:var(--ink,#1d1d1f); align-items:center;
   font:600 14px/1.2 var(--font); letter-spacing:-.015em;
 }
-.fault-card b {font:700 16px/1 var(--mono); color:var(--fault); letter-spacing:0}
-.fault-card span {color:var(--fault); font-size:13px; font-weight:700}
-.fault-card strong {min-width:0; font-size:16px; grid-column:1 / -1; white-space:nowrap; text-overflow:ellipsis; overflow:hidden}
+.fault-card b {font:700 16px/1 var(--mono); color:var(--fault,#cb233b); letter-spacing:0}
+.fault-card span {
+  justify-self:end; padding:1px 6px; border-radius:999px;
+  background:var(--pale,color-mix(in srgb,var(--fault,#cb233b) 12%,transparent));
+  color:var(--fault,#cb233b); font:700 12px/1.25 var(--font); letter-spacing:-.01em; white-space:nowrap;
+}
+.fault-card strong {min-width:0; font-size:16px; grid-column:1 / -1; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; color:var(--ink,#1d1d1f)}
 .paused .fault-card span::before {content:'이전 '}
 .iso .pin:is(:focus-visible,.is-target) .fault-card {outline:2px solid var(--focus); outline-offset:2px}
 .iso.labels .pin .fault-note {transform:scale(1.05)}
-:root[data-theme=dark] .fault-card {background:#283649; border:1px solid #6d7d94}
 .iso .pin:not([data-state]),.iso:not(.labels) .pin:is([data-state=normal],[data-state=unknown]):not(:focus-visible,.is-linked,.is-target,.is-match) {opacity:0; pointer-events:none}
 .map :is(.pin,.machine).is-dim:not(:focus,.is-linked,.is-target) {opacity:.22}
 .iso.labels .pin .tag {transform:scale(1.08)}

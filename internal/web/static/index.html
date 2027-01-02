@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="preload" href="/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <title>PLC Monitor · 통합 관제</title>
   <link rel="icon" href="/logo.svg">
   <link rel="stylesheet" href="/app.css">
@@ -16,29 +17,37 @@
   <link rel="stylesheet" href="/wall.css">
   <link rel="stylesheet" href="/stage.css">
   <link rel="stylesheet" href="/job-route.css">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f5f5f7">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">본문으로 이동</a>
   <header>
     <div class="header-inner frame">
-      <a href="#overview" class="brand" translate="no" aria-label="PLC Monitor"><img src="/logo.svg" width="29" height="31" alt=""><span>PLC Monitor</span></a>
-      <nav aria-label="주 메뉴">
-        <a href="#overview" title="통합 관제" aria-label="통합 관제"><i data-icon="dashboard"></i><span>통합 관제</span></a>
+      <div class="identity">
+        <a href="#overview" class="brand" translate="no" aria-label="PLC Monitor"><img src="/logo.svg" width="38" height="38" alt=""><span>PLC Monitor</span></a>
+        <div class="server"><span id="connection" role="status">서버 연결 중</span><span id="lastUpdate"></span></div>
+      </div>
+      <nav class="segments" aria-label="주 메뉴">
+        <a href="#overview" title="통합 관제" aria-label="통합 관제"><i data-icon="cube"></i><span>통합 관제</span></a>
         <a href="#devices" title="설비 목록" aria-label="설비 목록"><i data-icon="list"></i><span>설비 목록</span></a>
         <a href="#history" title="알람 이력" aria-label="알람 이력"><i data-icon="history"></i><span>알람 이력</span></a>
-        <button id="wall" aria-label="관제실 모드" aria-pressed="false"><i data-icon="monitor"></i><span>관제실 모드</span></button>
       </nav>
-      <div id="stageTools" role="group" aria-label="관제 패널">
-        <button id="telemetryToggle" aria-label="신호 추이" title="신호 추이" aria-expanded="false" aria-controls="trendStrip incidentStrip"><i data-icon="signal"></i><span>신호 추이</span></button>
-        <button id="alarmsToggle" title="실시간 알람" aria-labelledby="alarmLabel stageCount" aria-expanded="false" aria-controls="rail"><i data-icon="bell"></i><span id="alarmLabel">알람</span><b id="stageCount" aria-live="polite">0</b></button>
-      </div>
+      <time id="clock" aria-label="현재 시각"></time>
       <div class="tools">
-        <span id="connection" role="status">서버 연결 중</span>
-        <button id="theme" class="icon-btn" title="밝은 화면으로 전환" aria-label="밝은 화면으로 전환"><i data-icon="sun"></i></button>
-        <button id="help" class="icon-btn" title="입력 안내" aria-label="입력 안내"><i data-icon="help"></i></button>
-        <button id="fullscreen" class="icon-btn" aria-label="전체 화면" title="전체 화면" hidden><i data-icon="expand"></i></button>
+        <div id="stageTools" role="group" aria-label="관제 패널">
+          <button id="telemetryToggle" class="icon-btn" aria-label="신호 추이" title="신호 추이" aria-expanded="false" aria-controls="trendStrip incidentStrip"><i data-icon="signal"></i></button>
+          <button id="alarmsToggle" class="icon-btn" title="실시간 알람" aria-labelledby="alarmLabel stageCount" aria-expanded="false" aria-controls="rail"><i data-icon="bell"></i><span id="alarmLabel" class="sr-only">실시간 알람</span><b id="stageCount" aria-live="polite">0</b></button>
+        </div>
+        <div class="disclosure utility">
+          <button id="moreToggle" class="icon-btn" aria-label="더 보기" aria-expanded="false" aria-controls="utilities"><i data-icon="more"></i></button>
+          <div id="utilities">
+            <button id="wall" aria-label="관제실 모드" aria-pressed="false"><i data-icon="monitor"></i><span>관제실 모드</span></button>
+            <button id="theme" class="icon-btn" title="어두운 화면으로 전환" aria-label="어두운 화면으로 전환"><i data-icon="moon"></i></button>
+            <button id="help" class="icon-btn" title="입력 안내" aria-label="입력 안내"><i data-icon="help"></i></button>
+            <button id="fullscreen" class="icon-btn" aria-label="전체 화면" title="전체 화면" hidden><i data-icon="expand"></i></button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -51,11 +60,17 @@
       <div class="page-title">
         <h1>자동창고</h1>
         <span id="mode"></span>
-        <span id="lastUpdate"></span>
-        <time id="clock" aria-label="현재 시각"></time>
         <div id="sourceActions"></div>
       </div>
       <section id="summary" aria-label="상태별 설비 수"></section>
+      <div id="jobRoute" class="disclosure" hidden>
+        <button id="routeToggle" aria-expanded="false" aria-controls="jobSteps" title="작업 경로 보기">
+          <span class="cargo-symbol"><i data-icon="parcel"></i></span>
+          <span class="job-copy"><span class="job-title" translate="no"></span><span class="job-progress" translate="no"></span></span>
+          <i data-icon="right"></i>
+        </button>
+        <ol id="jobSteps" class="popover" aria-label="작업 경로 · 단계별 위치 보기" translate="no"></ol>
+      </div>
     </div>
     <div id="loading" role="status">관제 서버에서 상태를 불러오는 중…</div>
     <noscript>이 화면에는 자바스크립트가 필요합니다.</noscript>
@@ -63,36 +78,33 @@
       <section class="panel" id="layout">
         <div class="panel-head">
           <h2>창고 조감도</h2><span class="subtle">예시</span>
-          <div class="switch" role="group" aria-label="보기 방식">
+          <div class="switch segments" role="group" aria-label="보기 방식">
             <button id="twin" aria-pressed="false" aria-label="3D 창고"><i data-icon="cube"></i>3D</button>
             <button id="floor" aria-pressed="true"><i data-icon="layers"></i><span>조감도</span></button>
             <button id="topology" aria-pressed="false"><i data-icon="tree"></i>토폴로지</button>
           </div>
-          <button class="icon-btn" id="showIDs" aria-label="전체 설비 ID 표시" aria-pressed="false" title="전체 설비 ID 표시"><i data-icon="tag"></i></button>
-          <button class="icon-btn" id="enlarge" title="배치도 확대" aria-label="배치도 확대"><i data-icon="expand"></i></button>
         </div>
         <div class="overlay-alert" role="alert" hidden></div>
         <div id="viewNotice" role="status" hidden></div>
-        <div id="motionBar" hidden>
-          <div id="jobRoute" hidden>
-            <span class="job-name" translate="no"></span>
-            <button id="routeToggle" aria-expanded="false" aria-controls="jobSteps">
-              <i data-icon="right"></i><span class="job-title" translate="no"></span><span class="job-progress" translate="no"></span>
-            </button>
-            <ol id="jobSteps" aria-label="작업 경로 · 단계별 위치 보기" translate="no"></ol>
-          </div>
-          <div class="motion-controls" role="group" aria-label="3D 동작 설정">
-            <button id="motionToggle" aria-pressed="true" aria-label="설비 애니메이션"><i data-icon="play"></i><span>설비 동작</span></button>
-            <button id="faultToggle" aria-pressed="true" aria-label="신규 장애 자동 확대"><i data-icon="target"></i><span>장애 자동 확대</span></button>
-          </div>
-        </div>
         <div id="drawing" tabindex="0" role="region" aria-label="설비 위치 및 관제 상태. 확대 후 드래그하거나 방향키로 이동하세요."></div>
         <div class="map-foot">
           <div class="map-actions">
-            <button id="siteSetup" title="도면 설정" aria-label="도면 설정" aria-haspopup="dialog"><i data-icon="blueprint"></i><span>도면 설정</span></button>
-            <button id="jump" aria-controls="drawing" hidden><i data-icon="target"></i><span></span></button>
             <span id="locator"></span>
-            <span id="stageHint">드래그로 회전 · 휠로 확대</span>
+            <button id="jump" aria-controls="drawing" hidden><i data-icon="target"></i><span></span></button>
+            <div class="disclosure view-options">
+              <button id="optionsToggle" class="icon-btn" title="보기 설정" aria-label="보기 설정" aria-expanded="false" aria-controls="viewOptions"><i data-icon="sliders"></i></button>
+              <div id="viewOptions" class="popover">
+                <h3>보기 설정</h3>
+                <button id="showIDs" aria-pressed="false"><i data-icon="tag"></i>전체 설비 ID 표시</button>
+                <div id="motionBar" hidden>
+                  <button id="motionToggle" aria-pressed="true" aria-label="설비 애니메이션"><i data-icon="play"></i>설비 동작</button>
+                  <button id="faultToggle" aria-pressed="true" aria-label="신규 장애 자동 확대"><i data-icon="target"></i>장애 자동 확대</button>
+                </div>
+                <button id="siteSetup" aria-haspopup="dialog"><i data-icon="blueprint"></i>도면 설정<i data-icon="right"></i></button>
+                <p id="stageHint">드래그로 회전 · 휠로 확대</p>
+              </div>
+            </div>
+            <button class="icon-btn" id="enlarge" title="배치도 확대" aria-label="배치도 확대"><i data-icon="expand"></i></button>
           </div>
           <div id="cameraTools" role="group" aria-label="시점 및 배율">
             <button class="icon-btn" id="orbitLeft" title="왼쪽으로 회전" aria-label="왼쪽으로 회전"><i data-icon="rotateLeft"></i></button>
@@ -178,12 +190,12 @@
       <p>빨간 외곽선은 장애, 파란 외곽선은 선택하거나 필터로 강조한 설비입니다. 수집이 중단되면 마지막 장애의 해제 여부는 알람에서 확인하세요.</p>
       <p>3D에서는 알람과 신호 추이를 각각 열고 닫을 수 있습니다. 위치 버튼으로 해당 설비에 접근하고, 좌우 회전 버튼으로 가려진 면을 확인하세요.</p>
       <p>3D 관제실에서는 5초간 입력이 없으면 조작 버튼이 숨겨집니다. 마우스를 움직이거나 화면을 터치하거나 Tab 키를 누르면 다시 나타납니다.</p>
-      <p>조감도에는 알람이 있는 설비 ID가 표시됩니다. 태그 버튼으로 전체 ID를 보거나 설비를 선택해 상세 정보를 확인하세요. 화물과 동선, 관측 위치가 없는 설비의 배치는 예시입니다.</p>
+      <p>오른쪽 아래의 ‘보기 설정’에서 설비 ID 표시, 3D 동작, 도면을 설정합니다. 설비 이름표로 상세 정보를 여세요. 화물과 동선, 관측 위치가 없는 설비의 배치는 예시입니다.</p>
       <p>조감도에는 가장 최근에 발생한 활성 장애의 원인이 표시됩니다. 다른 장애에 마우스를 올리거나 키보드로 선택하면 해당 원인이 표시됩니다. 긴 내용은 설비 상세에서 확인하세요.</p>
       <p>컨베이어의 이송 표시는 새 관측의 <code>이송 속도</code>가 양수일 때만 잠시 나타납니다. 예: <code>0.8 m/s</code>. 표시가 없어도 정지를 뜻하지 않습니다.</p>
       <p>예시 크레인은 <code>위치: 01 베이 · 1단</code>(01~30 베이, 1~5단), 이송차는 <code>레일 위치: 12 m</code>(0~84 m)를 사용합니다. 3D 포크에는 <code>포크 인출: 80 %</code>를 추가하세요.</p>
       <p>화물은 <code>적재: 있음</code>과 위치가 함께 있어야 표시됩니다. 컨베이어는 <code>화물 위치: 35 %</code>를 사용합니다. 같은 작업 ID에서 위치가 바뀌고 속도가 양수일 때만 이동을 애니메이션으로 표시합니다. 백분율은 0~100 정수입니다. ‘설비 동작’을 끄면 새 관측 위치만 표시합니다.</p>
-      <p>작업 경로는 현재 화물을 실은 설비의 신호로 표시합니다. 예: <code>작업 ID: W-17</code>, <code>작업 경로: CNV-01&gt;RGV-01&gt;STC-01</code>, <code>작업 순번: 2</code>는 RGV-01 단계입니다. 인계 시 이전 설비는 <code>적재: 없음</code>으로 갱신하세요. 여러 작업 중 최근 관측 한 건을 표시하며, 단계 버튼으로 설비를 찾습니다. 경로는 보고된 순서이며 통과 이력이 아닙니다.</p>
+      <p>작업 경로는 현재 화물을 실은 설비의 신호로 표시합니다. 작업 번호를 누르면 전체 경로가 열립니다. 예: <code>작업 ID: W-17</code>, <code>작업 경로: CNV-01&gt;RGV-01&gt;STC-01</code>, <code>작업 순번: 2</code>는 RGV-01 단계입니다. 인계 시 이전 설비는 <code>적재: 없음</code>으로 갱신하세요. 여러 작업 중 최근 관측 한 건을 표시하며, 단계 버튼으로 설비를 찾습니다. 경로는 보고된 순서이며 통과 이력이 아닙니다.</p>
       <p>‘장애 자동 확대’는 기본 시점에서 새 장애를 5초간 보여줍니다. 직접 시점을 바꾸면 자동 이동이 멈춥니다. ‘초기화’로 기본 시점에 복귀합니다. 시스템의 동작 줄이기 설정은 두 애니메이션보다 우선합니다.</p>
       <p>알람의 위치 버튼을 누르면 해당 설비가 확대됩니다. 드래그나 방향키로 이동하고, 배율 숫자를 눌러 초기화하세요.</p>
       <h3>4. 추세와 알람</h3>
