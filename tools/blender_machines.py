@@ -15,6 +15,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_guards import build_guards
+from blender_hall import build_hall
 
 
 # Dielectric powder coat, exposed steel and matte nonmetals should not mirror
@@ -141,12 +142,16 @@ def main(source, output):
             service_platform(bpy.data.objects[f'STC-0{i}'], 25, 90, 10.8, 0)
         service_platform(bpy.data.objects['GTR-01'], 132, 38, 11.6, 63.5)
         build_guards()
+        build_hall()
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=str(output.with_suffix('.generated.blend')), compress=True)
 
     bpy.context.view_layer.update()
     for root in bpy.context.scene.objects:
         if root.parent or root.name == 'safety-guards':
+            continue
+        if root.name in ('hall-rear', 'hall-west'):
+            bake_contacts([root])
             continue
         # Don't bake a moving fork or belt into the chassis at its starting pose.
         body = []

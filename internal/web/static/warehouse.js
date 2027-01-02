@@ -1,9 +1,11 @@
 // Procedural warehouse environment (slab, racks, pallet stacks, rails, floor
-// markings) plus Blender equipment and guards imported from machines.glb.
+// markings) plus Blender equipment, guards and hall walls from machines.glb.
 // Floor plan (x, y, z) -> world (x - 210, z, y - 194).
 // Geometry only: no camera, lights, renderer, loader, input handlers, or motion.
 import * as THREE from './three.min.js';
 import {MACHINE_SPECS} from './machine-layout.js';
+import {addPalletLoad} from './pallet-loads.js';
+import {concreteFinish, paintFloor} from './warehouse-floor.js';
 
 const FLOOR_W = 420;
 const FLOOR_D = 388;
@@ -185,133 +187,14 @@ function addBolt(B, material, x, y, z, radius = 0.4, height = 0.35, axis = 'y') 
 }
 
 
-// Layered pallet loads: pallets are individual runners + boards, goods vary
-// between kraft cartons, neutral cartons and stackable blue totes.
-function addPalletLoad(B, mats, {x = 0, y = 0, z = 0, w = 16.4, d = 15.2, variant = 0, seed = 0, offsetX = 0, offsetZ = 0}) {
-  const px = x + offsetX;
-  const pz = z + offsetZ;
-  const runnerH = 1.8;
-  const deckH = 0.45;
-  const runnerW = 2.2;
-  const runnerOffset = w / 2 - runnerW / 2 - 0.6;
-  for (const rx of [-runnerOffset, 0, runnerOffset]) {
-    B.box(mats.wood, runnerW, runnerH, d, px + rx, y + runnerH / 2, pz);
-  }
-  const boards = 5;
-  const gap = 0.55;
-  const boardD = (d - gap * (boards - 1)) / boards;
-  for (let i = 0; i < boards; i++) {
-    const bz = pz - d / 2 + boardD / 2 + i * (boardD + gap);
-    B.box(mats.wood, w, deckH, boardD, px, y + runnerH + deckH / 2, bz);
-  }
-  const baseY = y + runnerH + deckH;
-  const gw = w - 2.0;
-  const gd = d - 2.0;
-
-  if (variant === 0) {
-    // Two-tier kraft carton with tape, label and optional PET straps.
-    const cw = gw;
-    const cd = gd;
-    const h1 = 4.6;
-    const h2 = 2.85;
-    const m1 = seed % 2 ? mats.kraft : mats.kraftLight;
-    const m2 = seed % 2 ? mats.kraftLight : mats.kraft;
-    const ox = ((seed % 3) - 1) * 0.4;
-    const oz = (((seed >> 2) % 3) - 1) * 0.3;
-    B.box(m1, cw, h1, cd, px, baseY + h1 / 2, pz);
-    const y2 = baseY + h1;
-    B.box(m2, cw * 0.76, h2, cd * 0.76, px + ox, y2 + h2 / 2, pz + oz);
-    B.box(m2, 1.5, 0.08, cd + 0.06, px, y2 + 0.04, pz);
-    B.box(m1, 1.35, 0.1, cd * 0.76 + 0.12, px + ox, y2 + h2 + 0.05, pz + oz);
-    B.box(m1, 1.35, h2 + 0.04, 0.1, px + ox, y2 + h2 / 2, pz + oz + cd * 0.38 + 0.06);
-    B.box(mats.carton, 2.7, 1.9, 0.13, px + cw * 0.24, baseY + h1 * 0.58, pz + cd / 2 + 0.065);
-    B.box(m2, 1.7, 0.2, 0.07, px + cw * 0.24, baseY + h1 * 0.58 + 0.4, pz + cd / 2 + 0.15);
-    B.box(m2, 1.1, 0.2, 0.07, px + cw * 0.24, baseY + h1 * 0.58 - 0.15, pz + cd / 2 + 0.15);
-    B.box(m1, 2.2, 1.3, 0.1, px + ox, y2 + h2 * 0.55, pz + oz + cd * 0.38 + 0.06);
-    if (seed % 3 === 0) {
-      for (const band of [-cw * 0.29, cw * 0.29]) {
-        B.box(mats.rubber, 0.3, h1 + 0.05, cd + 0.12, px + band, baseY + h1 / 2, pz);
-      }
-    }
-  } else if (variant === 1) {
-    // Stacked blue totes with steel rims, latch clips and hand-hold slots.
-    const cw = gw * 0.92;
-    const cd = gd * 0.92;
-    const h1 = 3.85;
-    const h2 = 3.45;
-    B.box(mats.tote, cw, h1, cd, px, baseY + h1 / 2, pz);
-    B.box(mats.steelLight, cw * 1.055, 0.5, cd * 1.055, px, baseY + h1 - 0.12, pz);
-    B.box(mats.steelDark, cw * 0.86, 0.28, cd * 0.86, px, baseY + 0.14, pz);
-    B.box(mats.iron, cw * 0.38, 0.95, 0.14, px, baseY + h1 * 0.68, pz + cd / 2 + 0.07);
-    B.box(mats.carton, 2.25, 1.5, 0.13, px + cw * 0.28, baseY + h1 * 0.42, pz + cd / 2 + 0.065);
-    for (const lx of [-cw * 0.36, cw * 0.36]) {
-      B.box(mats.bright, 0.55, 1.05, 0.3, px + lx, baseY + h1 * 0.82, pz + cd / 2 + 0.08);
-    }
-    const ox = ((seed % 3) - 1) * 0.35;
-    const oz = (((seed >> 2) % 3) - 1) * 0.25;
-    const y2 = baseY + h1 + 0.13;
-    B.box(mats.tote, cw * 0.86, h2, cd * 0.86, px + ox, y2 + h2 / 2, pz + oz);
-    B.box(mats.steelLight, cw * 0.915, 0.46, cd * 0.915, px + ox, y2 + h2 - 0.1, pz + oz);
-    B.box(mats.iron, cw * 0.34, 0.85, 0.14, px + ox, y2 + h2 * 0.68, pz + oz + cd * 0.43 + 0.07);
-    for (const lx of [-cw * 0.3, cw * 0.3]) {
-      B.box(mats.bright, 0.5, 0.95, 0.28, px + ox + lx, y2 + h2 * 0.82, pz + oz + cd * 0.43 + 0.08);
-    }
-  } else if (variant === 2) {
-    // 2 x 2 x 2 mixed neutral / kraft carton grid with tapes and labels.
-    const cgap = 0.45;
-    const cw = (gw - cgap) / 2;
-    const cd = (gd - cgap) / 2;
-    const h1 = 3.35;
-    const h2 = 2.85;
-    const palette = [mats.carton, mats.kraft, mats.kraftLight];
-    for (let ix = 0; ix < 2; ix++) {
-      for (let iz = 0; iz < 2; iz++) {
-        const cx = px + (ix ? (cw + cgap) / 2 : -(cw + cgap) / 2);
-        const cz = pz + (iz ? (cd + cgap) / 2 : -(cd + cgap) / 2);
-        const m1 = palette[(ix + iz + seed) % 3];
-        const m2 = palette[(ix + iz + seed + 1) % 3];
-        B.box(m1, cw, h1, cd, cx, baseY + h1 / 2, cz);
-        B.box(m2, cw * 0.92, h2, cd * 0.92, cx, baseY + h1 + h2 / 2, cz);
-        B.box(m1, 1.0, 0.08, cd * 0.92 + 0.1, cx, baseY + h1 + h2 + 0.04, cz);
-        B.box(m1, 1.0, h2 * 0.6, 0.1, cx, baseY + h1 + h2 * 0.7, cz + cd * 0.46 + 0.05);
-        if (iz === 1) {
-          B.box(mats.carton, Math.min(2.3, cw * 0.55), 1.55, 0.12, cx + (ix ? -0.6 : 0.6), baseY + h1 * 0.52, cz + cd / 2 + 0.06);
-          B.box(mats.carton, Math.min(1.9, cw * 0.45), 1.2, 0.1, cx - (ix ? 0.7 : 0.6), baseY + h1 + h2 * 0.55, cz + cd * 0.46 + 0.06);
-        }
-      }
-    }
-  } else {
-    // Mixed pallet: tote + upright carton under a flat top carton with strap.
-    const mgap = 0.5;
-    const leftW = (gw - mgap) * 0.52;
-    const rightW = (gw - mgap) * 0.48;
-    const h1 = 4.25;
-    const h2 = 2.55;
-    const lx = px - (mgap / 2 + leftW / 2);
-    const rx = px + (mgap / 2 + rightW / 2);
-    B.box(mats.tote, leftW, h1, gd * 0.9, lx, baseY + h1 / 2, pz);
-    B.box(mats.steelLight, leftW * 1.04, 0.45, gd * 0.9 * 1.04, lx, baseY + h1 - 0.12, pz);
-    B.box(mats.iron, leftW * 0.4, 0.85, 0.14, lx, baseY + h1 * 0.68, pz + gd * 0.45 + 0.07);
-    const cm = seed % 2 ? mats.kraft : mats.kraftLight;
-    B.box(cm, rightW, h1 * 0.9, gd * 0.82, rx, baseY + h1 * 0.45, pz);
-    B.box(mats.carton, Math.min(2.2, rightW * 0.55), 1.5, 0.12, rx, baseY + h1 * 0.5, pz + gd * 0.41 + 0.06);
-    const topY = baseY + h1 + 0.11;
-    B.box(mats.carton, gw * 0.94, h2, gd * 0.9, px, topY + h2 / 2, pz);
-    B.box(mats.kraft, 1.35, 0.1, gd * 0.9 + 0.1, px, topY + h2 + 0.05, pz);
-    B.box(mats.kraft, 1.35, h2 * 0.58, 0.1, px, topY + h2 * 0.7, pz + gd * 0.45 + 0.06);
-    B.box(mats.rubber, gw * 0.94 + 0.12, 0.3, gd * 0.9 + 0.12, px, topY + 0.6, pz);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Static environment: foundation, five rack rows, cranes/RGV rail beds, stacks.
 // ---------------------------------------------------------------------------
 
 function fillFoundation(B, mats) {
-  // Beveled concrete slab, top at y=0, exact 420 x 388 plan edges.
-  B.bevel(mats.slab, FLOOR_W, 8, FLOOR_D, 1.3, 0, -4, 0, 0, 0, 0, 2);
-  // Recessed dark kick plinth under the slab for a grounded, shadowed base.
-  B.box(mats.underlay, 414, 2.6, 382, 0, -8.9, 0);
+  // Expose a thin cut through the floor instead of a raised display plinth.
+  B.bevel(mats.slab, FLOOR_W, 4, FLOOR_D, 0.45, 0, -2.08, 0, 0, 0, 0, 1);
+  B.box(mats.underlay, 418, 1.1, 386, 0, -4.6, 0);
 }
 
 function fillRacks(B, mats) {
@@ -496,10 +379,10 @@ function fillFloorStacks(B, mats) {
 
 const THEMES = {
   light: {
-    floor: 0xdbe3ec,
+    floor: 0x868f90,
     materials: {
-      slab: 0x384b60,
-      underlay: 0x0c1622,
+      slab: 0x78848a,
+      underlay: 0x3c4852,
       steel: 0x4d7396,
       steelDark: 0x2d4a65,
       steelLight: 0x9eb3c6,
@@ -547,9 +430,9 @@ function standard(name, color, roughness, metalness, extra = {}) {
 
 function createMaterials() {
   return {
-    floor: standard('floor-concrete', 0xdbe3ec, 0.86, 0.04),
-    slab: standard('foundation-slab', 0x384b60, 0.82, 0.08),
-    underlay: standard('foundation-shadow', 0x0c1622, 0.9, 0.02),
+    floor: standard('floor-concrete', THEMES.light.floor, 0.48, 0.035),
+    slab: standard('foundation-slab', THEMES.light.materials.slab, 0.82, 0.08),
+    underlay: standard('foundation-shadow', THEMES.light.materials.underlay, 0.9, 0.02),
     steel: standard('painted-blue-steel', 0x4d7396, 0.42, 0.48),
     steelDark: standard('deep-blue-steel', 0x2d4a65, 0.46, 0.5),
     steelLight: standard('galvanized-steel', 0x9eb3c6, 0.36, 0.64),
@@ -578,255 +461,6 @@ function makeAccent(id) {
   });
   accent.userData.accentFor = id;
   return accent;
-}
-
-function seededRandom(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-}
-
-function paintFloor(canvas, dark) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const W = canvas.width;
-  const H = canvas.height;
-  const C = dark ? {
-    top: '#1d2b3c', mid: '#24364a', bottom: '#2c4056',
-    tileLight: 0.035, tileDark: 0.07,
-    mottleLight: 'rgba(160,190,220,0.022)', mottleDark: 'rgba(0,0,0,0.06)',
-    seam: 'rgba(8,14,23,0.58)', seamLight: 'rgba(145,177,210,0.08)',
-    lane: 'rgba(105,146,190,0.075)', laneEdge: 'rgba(142,174,208,0.30)',
-    paint: 'rgba(168,192,217,0.72)', safety: '#c49734', hazardDark: '#101923',
-    text: 'rgba(183,205,228,0.80)', textMuted: 'rgba(154,180,207,0.56)',
-    contact: 'rgba(0,0,0,0.16)',
-  } : {
-    top: '#ccd7e3', mid: '#dce4ec', bottom: '#eef2f6',
-    tileLight: 0.10, tileDark: 0.06,
-    mottleLight: 'rgba(255,255,255,0.045)', mottleDark: 'rgba(54,74,98,0.035)',
-    seam: 'rgba(70,91,116,0.22)', seamLight: 'rgba(255,255,255,0.35)',
-    lane: 'rgba(79,113,148,0.075)', laneEdge: 'rgba(71,97,127,0.38)',
-    paint: 'rgba(248,251,254,0.92)', safety: '#d3a034', hazardDark: '#263646',
-    text: 'rgba(41,61,84,0.86)', textMuted: 'rgba(55,78,104,0.65)',
-    contact: 'rgba(31,50,73,0.055)',
-  };
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  ctx.setTransform(W / FLOOR_W, 0, 0, H / FLOOR_D, 0, 0);
-  ctx.lineJoin = 'miter';
-
-  const base = ctx.createLinearGradient(0, 0, 70, FLOOR_D);
-  base.addColorStop(0, C.top);
-  base.addColorStop(0.55, C.mid);
-  base.addColorStop(1, C.bottom);
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, FLOOR_W, FLOOR_D);
-
-  const random = seededRandom(0x51a7c0de);
-  // Tonal variation per concrete bay.
-  for (let gy = 0; gy < 9; gy++) {
-    for (let gx = 0; gx < 10; gx++) {
-      const v = random();
-      ctx.fillStyle = v > 0.5
-        ? `rgba(255,255,255,${(v - 0.5) * C.tileLight})`
-        : `rgba(0,0,0,${(0.5 - v) * C.tileDark})`;
-      ctx.fillRect(gx * 42, gy * 43.1, 42, 43.1);
-    }
-  }
-  // Soft concrete mottling and fine aggregate speckle.
-  for (let i = 0; i < 520; i++) {
-    const x = random() * FLOOR_W;
-    const y = random() * FLOOR_D;
-    const rx = 1.5 + random() * 13;
-    ctx.fillStyle = random() > 0.5 ? C.mottleLight : C.mottleDark;
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, rx * (0.3 + random() * 0.4), random() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 1300; i++) {
-    ctx.fillStyle = random() > 0.5 ? C.mottleLight : C.mottleDark;
-    ctx.fillRect(random() * FLOOR_W, random() * FLOOR_D, 0.22 + random() * 0.5, 0.22 + random() * 0.5);
-  }
-
-  // Expansion joints every 42 x 43.1 units with a fine highlight edge.
-  for (let i = 1; i < 10; i++) {
-    const x = i * 42;
-    ctx.strokeStyle = C.seam;
-    ctx.lineWidth = 0.3;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, FLOOR_D);
-    ctx.stroke();
-    ctx.strokeStyle = C.seamLight;
-    ctx.lineWidth = 0.16;
-    ctx.beginPath();
-    ctx.moveTo(x + 0.22, 0);
-    ctx.lineTo(x + 0.22, FLOOR_D);
-    ctx.stroke();
-  }
-  for (let j = 1; j < 9; j++) {
-    const y = j * 43.1;
-    ctx.strokeStyle = C.seam;
-    ctx.lineWidth = 0.3;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(FLOOR_W, y);
-    ctx.stroke();
-    ctx.strokeStyle = C.seamLight;
-    ctx.lineWidth = 0.16;
-    ctx.beginPath();
-    ctx.moveTo(0, y + 0.22);
-    ctx.lineTo(FLOOR_W, y + 0.22);
-    ctx.stroke();
-  }
-
-  const rounded = (x, y, w, h, r) => {
-    const rr = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rr, y);
-    ctx.lineTo(x + w - rr, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
-    ctx.lineTo(x + w, y + h - rr);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
-    ctx.lineTo(x + rr, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
-    ctx.lineTo(x, y + rr);
-    ctx.quadraticCurveTo(x, y, x + rr, y);
-    ctx.closePath();
-  };
-  // Painterly contact shadows under racks and fixed equipment.
-  const contact = (x, y, w, h, layers = [[3.2, 0.65], [1.6, 1]]) => {
-    for (const [grow, weight] of layers) {
-      ctx.save();
-      ctx.globalAlpha = weight;
-      ctx.fillStyle = C.contact;
-      rounded(x - grow, y - grow, w + grow * 2, h + grow * 2, 4 + grow);
-      ctx.fill();
-      ctx.restore();
-    }
-  };
-  for (let i = 0; i < 5; i++) contact(12 + i * 76, 13, 24, 202);
-  for (const [x, y, w, h] of [[367, 40, 45, 36], [367, 105, 45, 36], [135, 278, 152, 27]]) {
-    contact(x, y, w, h);
-  }
-  contact(7, 238, 347, 28, [[2, 1]]);
-  contact(6, 316, 407, 43, [[2, 1]]);
-
-  // Subtle painted transfer lanes.
-  ctx.fillStyle = C.lane;
-  ctx.fillRect(4, 229, 349, 46);
-  ctx.fillRect(4, 310, 412, 52);
-  ctx.save();
-  ctx.strokeStyle = C.laneEdge;
-  ctx.lineWidth = 0.42;
-  ctx.setLineDash([4.6, 3.4]);
-  ctx.strokeRect(6.6, 231.6, 343.8, 40.8);
-  ctx.strokeRect(6.6, 312.6, 406.8, 46.8);
-  ctx.restore();
-
-  // Perimeter walkway line.
-  ctx.strokeStyle = C.paint;
-  ctx.lineWidth = 0.5;
-  ctx.strokeRect(5.6, 5.6, 408.8, 376.8);
-
-  // Dashed safety lines from plan.js: conveyor lane front and right divider.
-  ctx.save();
-  ctx.strokeStyle = C.safety;
-  ctx.lineWidth = 0.95;
-  ctx.setLineDash([5.8, 3.5]);
-  ctx.beginPath();
-  ctx.moveTo(12, 366);
-  ctx.lineTo(401, 366);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(357, 12);
-  ctx.lineTo(357, 216);
-  ctx.stroke();
-  ctx.restore();
-
-  // Striped hazard clippings on the floor.
-  const hazard = (x, y, w, h, stripe = 3.0) => {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-    ctx.fillStyle = C.safety;
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = C.hazardDark;
-    ctx.lineWidth = 1.35;
-    ctx.beginPath();
-    for (let d = x - h - stripe; d < x + w + h + stripe; d += stripe) {
-      ctx.moveTo(d, y + h);
-      ctx.lineTo(d + h, y);
-    }
-    ctx.stroke();
-    ctx.restore();
-  };
-  const hazardFrame = (x, y, w, h, band = 2.1) => {
-    hazard(x - band, y - band, w + band * 2, band);
-    hazard(x - band, y + h, w + band * 2, band);
-    hazard(x - band, y, band, h);
-    hazard(x + w, y, band, h);
-  };
-  // Rack-end floor hazard strips in front of each row.
-  for (let i = 0; i < 5; i++) hazard(11 + i * 76, 215.5, 26, 2.9);
-  // PLC keep-clear zones.
-  hazardFrame(372, 45, 36, 26, 2.1);
-  hazardFrame(372, 110, 36, 26, 2.1);
-  // Scanner and transfer gantry keep-clear frames.
-  hazardFrame(103, 313, 19, 46, 1.4);
-  hazardFrame(138, 279, 145, 23, 1.4);
-
-  // Flow arrows along the conveyor lane front.
-  const arrow = (cx, cy) => {
-    ctx.fillStyle = C.safety;
-    ctx.beginPath();
-    ctx.moveTo(cx - 6.0, cy - 0.9);
-    ctx.lineTo(cx + 1.4, cy - 0.9);
-    ctx.lineTo(cx + 1.4, cy - 3.1);
-    ctx.lineTo(cx + 6.2, cy);
-    ctx.lineTo(cx + 1.4, cy + 3.1);
-    ctx.lineTo(cx + 1.4, cy + 0.9);
-    ctx.lineTo(cx - 6.0, cy + 0.9);
-    ctx.closePath();
-    ctx.fill();
-  };
-  for (let i = 0; i < 4; i++) arrow(83 + i * 81, 371.0);
-
-  // Painted aisle and row numbering along the front of the rack field.
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = C.text;
-  ctx.font = '700 7.2px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-  for (let i = 0; i < 5; i++) {
-    ctx.fillText(`R${String(i + 1).padStart(2, '0')}`, 24 + i * 76, 225.7);
-  }
-  ctx.font = '800 10.4px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-  for (let i = 0; i < 4; i++) {
-    ctx.fillText(`A${i + 1}`, 62 + i * 76, 226.2);
-  }
-  // Lane legends.
-  ctx.fillStyle = C.textMuted;
-  ctx.font = '700 4.4px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-  ctx.fillText('RGV TRANSFER', 178.5, 236.6);
-  ctx.font = '700 5.0px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-  ctx.fillText('CONVEYOR LINE  01 - 04', 212.0, 307.9);
-
-  // Small L-shaped corner ticks around the central operating zone.
-  ctx.strokeStyle = C.paint;
-  ctx.lineWidth = 0.7;
-  const tick = 4.2;
-  for (const [x, y, sx, sy] of [[134, 276, 1, 1], [287, 276, -1, 1], [134, 306, 1, -1], [287, 306, -1, -1]]) {
-    ctx.beginPath();
-    ctx.moveTo(x + sx * tick, y);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x, y + sy * tick);
-    ctx.stroke();
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 function makeRackLabelAtlas() {
@@ -890,7 +524,9 @@ export function warehouse(scene, machines) {
       floorTexture.magFilter = THREE.LinearFilter;
       floorTexture.anisotropy = 8;
       mats.floor.map = floorTexture;
-      mats.floor.needsUpdate = true;
+      // One small, linear texture: red for aggregate relief, green for gloss variation.
+      mats.floor.roughnessMap = mats.floor.bumpMap = concreteFinish();
+      mats.floor.bumpScale = 0.025;
     }
   }
 
@@ -992,15 +628,37 @@ export function warehouse(scene, machines) {
     assets.set(id, entry);
   }
 
-  const guards = machines.children.find(node => node.name === 'safety-guards');
-  if (guards) {
-    guards.traverse(node => {
+  function addStructure(name) {
+    const part = machines.children.find(node => node.name === name);
+    if (!part) return;
+    part.traverse(node => {
       if (!node.isMesh) return;
       node.castShadow = true;
       node.receiveShadow = true;
     });
-    guards.userData.warehouseStatic = true;
-    root.add(guards);
+    part.userData.warehouseStatic = true;
+    root.add(part);
+    return part;
+  }
+  addStructure('safety-guards');
+  const rear = addStructure('hall-rear');
+  const west = addStructure('hall-west');
+
+  // With an orthographic camera every ray has this direction, even when
+  // panned. A small tolerance keeps both cut edges stable in plan view.
+  function cutaway(direction) {
+    let changed = false;
+    const showRear = direction.z <= 0.01;
+    const showWest = direction.x <= 0.01;
+    if (rear && rear.visible !== showRear) {
+      rear.visible = showRear;
+      changed = true;
+    }
+    if (west && west.visible !== showWest) {
+      west.visible = showWest;
+      changed = true;
+    }
+    return changed;
   }
 
   scene.add(root);
@@ -1022,7 +680,7 @@ export function warehouse(scene, machines) {
     dark = Boolean(dark);
     const palette = dark ? THEMES.dark : THEMES.light;
     if (floorTexture && currentDark !== dark) {
-      paintFloor(floorTexture.image, dark);
+      paintFloor(floorTexture.image, dark, FLOOR_W, FLOOR_D);
       floorTexture.needsUpdate = true;
     }
     for (const [key, material] of Object.entries(mats)) applyPalette(material, key, palette);
@@ -1044,5 +702,5 @@ export function warehouse(scene, machines) {
   }
 
   theme(false);
-  return {assets, theme, setDim};
+  return {assets, theme, setDim, cutaway};
 }

@@ -10,6 +10,34 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // World-space XZ radius around a pinned machine for subtle neighbor dimming.
 const NEARBY_RADIUS2 = 120 * 120;
 
+// Bake ceiling strips and high side windows into one reflection probe. They
+// light the steel and epoxy without a visible roof or per-strip render passes.
+function hallReflections(renderer) {
+  const room = new THREE.Scene();
+  room.background = new THREE.Color().setRGB(.29,.33,.38);
+  const panel = new THREE.BoxGeometry();
+  const led = new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(8,8.3,8.5)});
+  const windowLight = new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(2.2,2.6,3.1)});
+  function bank(mat,x,y,z,w,h,d) {
+    const light = new THREE.Mesh(panel,mat);
+    light.scale.set(w,h,d);
+    light.position.set(x,y,z);
+    room.add(light);
+  }
+  for (const x of [-9,-3,3,9]) {
+    for (const z of [-8,0,8]) bank(led,x,6,z,.9,.1,6.8);
+  }
+  bank(windowLight,-12,2.8,0,.1,2,22);
+  bank(windowLight,0,2.8,-12,22,2,.1);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const reflections = pmrem.fromScene(room,.025,.1,100,{size:128});
+  pmrem.dispose();
+  panel.dispose();
+  led.dispose();
+  windowLight.dispose();
+  return reflections;
+}
+
 // Self-contained GLB. Contact shading uses vertex colors, not a second file.
 export async function loadMachines(signal) {
   const response = await fetch('/machines.glb',{signal});
@@ -28,29 +56,26 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.setClearColor(0,0);
-  // A small prefiltered studio gives metal faces reflections even in the
-  // shaded rack aisles. Reuse one map across both lighting presets.
-  const studio = new THREE.RoomEnvironment();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const reflections = pmrem.fromScene(studio,.035,.1,100,{size:128});
+  const reflections = hallReflections(renderer);
   scene.environment = reflections.texture;
-  studio.dispose();
-  pmrem.dispose();
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const sky = new THREE.HemisphereLight(0xf7fbff,0x9ab1ce,1.85);
-  const key = new THREE.DirectionalLight(0xfff5e7,2.12);
-  key.position.set(-185,480,265);
+  const sky = new THREE.HemisphereLight(0xf7fbff,0xa0a8b2);
+  const key = new THREE.DirectionalLight();
+  // Cross the home sight line so short shadows land beside the machinery,
+  // rather than behind it where they are hidden from the operator.
+  key.position.set(-174,540,115);
   key.castShadow = true;
   key.shadow.mapSize.set(1024,1024);
   Object.assign(key.shadow.camera,{left:-325,right:325,top:325,bottom:-325,near:50,far:1100});
   key.shadow.camera.updateProjectionMatrix();
-  key.shadow.normalBias = .45;
+  key.shadow.normalBias = .26;
   key.shadow.bias = -.00035;
-  const rim = new THREE.DirectionalLight(0xc4deff,.85);
-  rim.position.set(170,155,-270);
+  const rim = new THREE.DirectionalLight(0xc4deff);
+  rim.position.set(-165,190,-270);
   scene.add(sky,key,rim);
   const model = warehouse(scene,machines);
   const {assets} = model;
+  const viewDirection = new THREE.Vector3();
   for (const item of assets.values()) {
     item.start = item.group.position.clone();
     item.base = item.accent.color.clone();
@@ -95,6 +120,7 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
           more = true;
         }
       }
+      if (model.cutaway(camera.getWorldDirection(viewDirection))) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene,camera);
       labels.project(camera,assets,width,height);
       if (focusPending) {
@@ -111,12 +137,12 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
   function theme(night) {
     dark = night;
     model.theme(night);
-    scene.environmentIntensity = night ? .42 : .65;
-    renderer.toneMappingExposure = night ? 1.08 : 1.02;
-    sky.intensity = night ? .88 : 1.12;
-    key.intensity = night ? 1.65 : 2.25;
-    key.color.setHex(night ? 0xc6dbff : 0xfff5e7);
-    rim.intensity = night ? 1.72 : .98;
+    scene.environmentIntensity = night ? .54 : .88;
+    renderer.toneMappingExposure = night ? 1.02 : .97;
+    sky.intensity = night ? .74 : 1.08;
+    key.intensity = night ? 1.85 : 2.55;
+    key.color.setHex(night ? 0xc6dbff : 0xfff6ec);
+    rim.intensity = night ? 1.32 : 1.02;
     renderer.shadowMap.needsUpdate = true;
     refresh();
   }
@@ -189,8 +215,9 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
   const pointer = new THREE.Vector2();
   const hits = [];
   const pickable = [];
-  scene.traverse(node => {
-    if (node.isMesh && node.parent.visible) pickable.push(node);
+  // Snapshot before animated belt decals and outlines become visible.
+  scene.traverseVisible(node => {
+    if (node.isMesh) pickable.push(node);
   });
   function equipmentAt(e) {
     const rect = canvas.getBoundingClientRect();
@@ -198,10 +225,16 @@ export function mountTwin(root, canvas, context, machines, {hover, pick, failed}
     ray.setFromCamera(pointer,camera);
     hits.length = 0;
     ray.intersectObjects(pickable,false,hits);
-    // Respect occlusion. A click on a rack must not select a crane behind it.
-    for (let node = hits[0]?.object; node; node = node.parent) {
-      if (node.userData.warehouseStatic) return null;
-      if (assets.has(node.userData.id)) return node.userData.id;
+    // Raycaster ignores visibility. Skip cut walls, but a visible wall or
+    // rack must still block selection of the equipment behind it.
+    for (const hit of hits) {
+      let node = hit.object;
+      while (node?.visible) {
+        if (node.userData.warehouseStatic) return null;
+        if (assets.has(node.userData.id)) return node.userData.id;
+        node = node.parent;
+      }
+      if (!node) return null;
     }
     return null;
   }

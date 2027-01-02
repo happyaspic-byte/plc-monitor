@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as THREE from '../internal/web/static/three.min.js';
 import {warehouse} from '../internal/web/static/warehouse.js';
+import {addPalletLoad} from '../internal/web/static/pallet-loads.js';
 
 async function loadModels() {
   const path = process.env.PLC_MODEL_FILE || new URL('../internal/web/static/machines.glb',import.meta.url);
@@ -10,6 +11,47 @@ async function loadModels() {
   const data = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
   return (await new THREE.GLTFLoader().parseAsync(data, '')).scene;
 }
+
+test('near walls cut away independently and plan view restores both sides', async () => {
+  const scene = new THREE.Scene();
+  const {assets,cutaway} = warehouse(scene, await loadModels());
+  const rear = scene.getObjectByName('hall-rear');
+  const west = scene.getObjectByName('hall-west');
+  for (const wall of [rear, west]) {
+    const b = new THREE.Box3().setFromObject(wall);
+    assert.ok(Math.abs(b.min.y) < .01 && b.max.y > 70 && b.max.y < 100);
+    assert.ok(b.min.x >= -210 && b.min.z >= -194 && b.max.x <= 210 && b.max.z <= 194);
+    assert.ok(wall === rear ? b.max.z < -186 : b.max.x < -202, 'leave the machine lanes open');
+  }
+  const view = (x,z) => {
+    cutaway(new THREE.Vector3(x,-1,z).normalize());
+    assert.ok([...assets.values()].every(a => a.group.visible));
+    return [rear.visible, west.visible];
+  };
+  assert.deepEqual(view(-1,-1), [true,true]);
+  assert.deepEqual(view(1,-1), [true,false]);
+  assert.deepEqual(view(1,1), [false,false]);
+  assert.deepEqual(view(-1,1), [false,true]);
+  assert.deepEqual(view(0,0), [true,true]);
+});
+
+test('mixed loads fit between uprights and below the next shelf beam', () => {
+  const heights = new Set();
+  for (let variant = 0; variant < 4; variant++) {
+    for (let seed = 0; seed < 36; seed++) {
+      const bounds = new THREE.Box3();
+      const builder = {box(material,w,h,d,x,y,z) {
+        const part = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x,y,z), new THREE.Vector3(w,h,d));
+        bounds.union(part);
+      }};
+      addPalletLoad(builder, {}, {variant,seed,w:16.2,d:15.2,offsetX:.44,offsetZ:.44});
+      assert.ok(bounds.max.x < 9 && bounds.max.z < 8.7, 'load clears frame at maximum offset');
+      assert.ok(bounds.min.y === 0 && bounds.max.y < 12.6, 'stack stands on the deck and clears beam');
+      heights.add(Math.round(bounds.max.y));
+    }
+  }
+  assert.ok(heights.size >= 3, 'distinct height profiles');
+});
 
 test('embedded models retain independent alarms and movable parts after loading', async () => {
   const models = await loadModels();

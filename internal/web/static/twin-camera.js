@@ -5,9 +5,9 @@
 import * as THREE from './three.min.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const HOME_TARGET = new THREE.Vector3(0, 30, 0);
+const HOME_TARGET = new THREE.Vector3(0, 45, 0);
 const HOME_DISTANCE = 720;
-const HOME_POLAR = 1.12; // 64 degrees from vertical: low studio three-quarter
+const HOME_POLAR = 1.12; // 64 degrees from vertical: three-quarter cutaway
 const HOME_AZIMUTH = 0.73; // from +Z towards +X, exposing the long rack faces
 const MAX_POLAR = Math.PI * 0.44; // stays well above the horizon
 const MIN_DIR_Y = Math.cos(MAX_POLAR);
@@ -35,7 +35,8 @@ const HOME_FIT = (() => {
   const xAxis = new THREE.Vector3().crossVectors(UP, zAxis).normalize();
   const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis);
   const boxes = [
-    [SCENE.minX, SCENE.maxX, -11, 0, SCENE.minZ, SCENE.maxZ],
+    [SCENE.minX, SCENE.maxX, -6, 0, SCENE.minZ, SCENE.maxZ],
+    [SCENE.minX, SCENE.maxX, 0, 96, SCENE.minZ, -187],
     [-199, 131, 0, 78, -184, 22],
     [-166, 98, 0, SCENE.maxY, -184, 24]
   ];
