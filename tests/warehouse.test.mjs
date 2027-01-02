@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import * as THREE from '../internal/web/static/three.min.js';
 import {warehouse} from '../internal/web/static/warehouse.js';
 import {addPalletLoad} from '../internal/web/static/pallet-loads.js';
+import {twinOutline} from '../internal/web/static/twin-outline.js';
+import {MACHINE_SPECS} from '../internal/web/static/machine-layout.js';
 
 async function loadModels() {
   const path = process.env.PLC_MODEL_FILE || new URL('../internal/web/static/machines.glb',import.meta.url);
@@ -187,4 +189,106 @@ test('authored finishes survive selection and theme changes without early textur
   assert.equal(body.material.normalMap, normalMap);
   assert.equal(body.material.bumpMap, null, 'do not override artist-authored normals');
   assert.equal(disposed, false);
+});
+
+test('movable tines and cargo groups expose centered pivots and start hidden', async () => {
+  const scene = new THREE.Scene();
+  const {assets} = warehouse(scene, await loadModels());
+  scene.updateMatrixWorld(true);
+  for (const id of ['STC-01','STC-02','STC-03','STC-04']) {
+    const item = assets.get(id);
+    assert.ok(item.extension, `${id}: extension exposed`);
+    assert.equal(item.extension.parent, item.fork, `${id}: tines pivot under fork`);
+    assert.equal(item.extension.position.z, 0, `${id}: tines start retracted`);
+    assert.ok(item.load, `${id}: load exposed`);
+    assert.equal(item.load.parent, item.extension, `${id}: load rides tines`);
+    assert.equal(item.load.visible, false, `${id}: load starts hidden`);
+    const box = new THREE.Box3().setFromObject(item.load);
+    const center = box.getCenter(new THREE.Vector3());
+    assert.ok(Math.abs(center.x - item.group.position.x) < .05, `${id}: load centered across forks`);
+    assert.ok(Math.abs(center.z - (item.group.position.z + 12.9)) < .05, `${id}: load centered along forks`);
+    assert.ok(Math.abs(box.min.y - (item.fork.position.y + 4.9)) < .05, `${id}: load rests on forks`);
+  }
+  for (const id of ['RGV-01','RGV-02']) {
+    const item = assets.get(id);
+    assert.ok(item.load, `${id}: load exposed`);
+    assert.equal(item.load.parent, item.group, `${id}: load parented to shuttle`);
+    assert.equal(item.load.visible, false, `${id}: load starts hidden`);
+    const box = new THREE.Box3().setFromObject(item.load);
+    const center = box.getCenter(new THREE.Vector3());
+    assert.ok(Math.abs(center.x - item.group.position.x) < .05 && Math.abs(center.z - item.group.position.z) < .05,
+      `${id}: load centered on rollers`);
+    assert.ok(Math.abs(box.min.y - 16.85) < .05, `${id}: load rests on rollers`);
+  }
+  for (const id of ['CNV-01','CNV-02','CNV-03','CNV-04']) {
+    const item = assets.get(id);
+    assert.ok(item.load, `${id}: load exposed`);
+    assert.equal(item.load.parent, item.group, `${id}: load parented to conveyor`);
+    assert.equal(item.load.visible, false, `${id}: load starts hidden`);
+    assert.equal(item.load.position.x, 0, `${id}: load centered for runtime travel`);
+    const box = new THREE.Box3().setFromObject(item.load);
+    const center = box.getCenter(new THREE.Vector3());
+    assert.ok(Math.abs(center.x - item.group.position.x) < .05 && Math.abs(center.z - item.group.position.z) < .05,
+      `${id}: load centered on deck`);
+    assert.ok(Math.abs(box.min.y - 18.85) < .05, `${id}: load rests on rollers`);
+  }
+  for (const id of ['PLC-01','PLC-02','GTR-01','BAR-01']) {
+    assert.equal(assets.get(id).load, undefined);
+    assert.equal(assets.get(id).extension, undefined);
+  }
+});
+
+test('demo conveyor lengths match exported conveyor bodies', async () => {
+  const models = await loadModels();
+  const belts = MACHINE_SPECS.filter(spec => spec.belt);
+  assert.equal(belts.length, 4);
+  for (const spec of belts) {
+    assert.ok(Number.isFinite(spec.length) && spec.length > 0, `${spec.id}: numeric length`);
+    const body = models.getObjectByName(`${spec.id}-painted-blue-steel`);
+    assert.ok(body && body.isMesh, `${spec.id}: body mesh`);
+    body.geometry.computeBoundingBox();
+    const box = body.geometry.boundingBox;
+    assert.ok(Math.abs((box.max.x - box.min.x) - spec.length) < .05,
+      `${spec.id}: layout length matches exported frame`);
+  }
+});
+
+test('extended tines carry cargo and outline separately while cargo stays unoutlined', async () => {
+  const scene = new THREE.Scene();
+  const {assets} = warehouse(scene, await loadModels());
+  scene.updateMatrixWorld(true);
+  const crane = assets.get('STC-01');
+  const before = new THREE.Box3().setFromObject(crane.load).getCenter(new THREE.Vector3()).z;
+  crane.extension.position.z = 11;
+  scene.updateMatrixWorld(true);
+  const after = new THREE.Box3().setFromObject(crane.load).getCenter(new THREE.Vector3()).z;
+  assert.ok(Math.abs(after - before - 11) < .01, 'cargo follows extended tines');
+  crane.extension.position.z = 0;
+  scene.updateMatrixWorld(true);
+
+  const outline = twinOutline(scene, assets);
+  outline.update(new Map([
+    ['STC-01', {status: 'fault'}],
+    ['CNV-02', {status: 'fault'}],
+    ['RGV-01', {status: 'fault'}],
+  ]), null, '', false, false);
+  const main = crane.group.children.find(node => node.name === 'STC-01-outline');
+  const fork = crane.fork.children.find(node => node.name === 'STC-01-fork-outline');
+  const extension = crane.extension.children.find(node => node.name === 'STC-01-extension-outline');
+  assert.ok(main?.visible && fork?.visible && extension?.visible, 'static, carriage and tine outlines');
+  assert.equal(extension.parent, crane.extension);
+  const mainBox = new THREE.Box3().setFromObject(main);
+  const forkBox = new THREE.Box3().setFromObject(fork);
+  const tineBox = new THREE.Box3().setFromObject(extension);
+  assert.ok(mainBox.max.z < crane.group.position.z + 17, 'static outline excludes fork and tines');
+  assert.ok(forkBox.max.z < crane.group.position.z + 17, 'fork outline excludes cargo');
+  assert.ok(tineBox.max.z > crane.group.position.z + 20, 'extension outline covers moving tines');
+  const conveyorOutline = assets.get('CNV-02').group.children.find(node => node.name === 'CNV-02-outline');
+  assert.ok(conveyorOutline?.visible);
+  assert.ok(new THREE.Box3().setFromObject(conveyorOutline).max.y < 24, 'conveyor outline excludes deck cargo');
+  for (const id of ['STC-01','CNV-02','RGV-01']) {
+    assets.get(id).load.traverse(node =>
+      assert.notEqual(node.userData.twinOutline, true, `${id}: cargo is not outlined`));
+  }
+  outline.dispose();
 });

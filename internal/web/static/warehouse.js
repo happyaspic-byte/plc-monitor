@@ -623,9 +623,19 @@ export function warehouse(scene, machines, finishes = {}) {
     if (!group) throw new Error(`machines.glb is missing machine root "${spec.id}"`);
     const fork = spec.fork ? group.getObjectByName(`${spec.id}-fork`) : null;
     if (spec.fork && !fork) throw new Error(`machines.glb is missing fork group "${spec.id}-fork"`);
+    const extension = fork ? fork.getObjectByName(`${spec.id}-extension`) : null;
+    if (fork && (!extension || extension.parent !== fork)) {
+      throw new Error(`machines.glb is missing extension group "${spec.id}-extension" under fork`);
+    }
     const belt = spec.belt ? group.getObjectByName(`${spec.id}-belt`) : null;
     if (spec.belt && !belt) throw new Error(`machines.glb is missing belt group "${spec.id}-belt"`);
-    imported.push({spec, group, fork, belt});
+    const cargoAsset = Boolean(spec.fork || spec.belt || spec.id.startsWith('RGV-'));
+    const load = cargoAsset ? group.getObjectByName(`${spec.id}-load`) : null;
+    if (cargoAsset && !load) throw new Error(`machines.glb is missing load group "${spec.id}-load"`);
+    if (load && load.parent !== (spec.fork ? extension : group)) {
+      throw new Error(`load group "${spec.id}-load" has wrong parent`);
+    }
+    imported.push({spec, group, fork, extension, belt, load});
   }
 
   // Imported materials keep their authored PBR data, vertex colors and
@@ -641,7 +651,7 @@ export function warehouse(scene, machines, finishes = {}) {
     return local.get(material);
   }
 
-  for (const {spec, group, fork, belt} of imported) {
+  for (const {spec, group, fork, extension, belt, load} of imported) {
     const {id} = spec;
     const accent = makeAccent(id);
     const materials = new Map();
@@ -671,7 +681,12 @@ export function warehouse(scene, machines, finishes = {}) {
     anchor.position.set(0, spec.anchorY, 0);
     group.add(anchor);
     const entry = {group, anchor, accent, materials, dimmed: false};
+    if (load) {
+      load.visible = false;
+      entry.load = load;
+    }
     if (fork) entry.fork = fork;
+    if (extension) entry.extension = extension;
     if (belt) entry.belt = belt;
     assets.set(id, entry);
   }

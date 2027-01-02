@@ -34,16 +34,22 @@ export function floorContacts(width, depth, assets, rear, west) {
     }
   }
 
-  function update() {
+  // Cache the fixed floor mask. Animated travel only changes six footprints.
+  function fixedMask() {
     pixels.fill(255);
-    if (rear?.visible) block(0, 0, width, 4, 29, .59);
-    if (west?.visible) block(0, 8, 4, 267, 27, .52);
     for (let i = 0; i < 5; ++i) block(12 + i*76, 12, 24, 202, 26, .72);
     for (const z of [58, 123]) block(371, z - 14, 38, 28, 16, .79);
     block(375, 174, 40, 40, 9, .76);
     for (const x of [11, 188]) block(x, 242, 166, 18, 7, .34);
     block(11, 322, 396, 27, 15, .59);
     for (const x of [149, 274]) block(x - 5, 280, 10, 22, 12, .74);
+  }
+  fixedMask();
+  const fixed = pixels.slice();
+  function update() {
+    pixels.set(fixed);
+    if (rear?.visible) block(0, 0, width, 4, 29, .59);
+    if (west?.visible) block(0, 8, 4, 267, 27, .52);
     for (const [id, item] of assets) {
       const {x, z} = item.group.position;
       if (item.fork) block(x + width/2 - 13, z + depth/2 - 13, 26, 26, 16, .78);

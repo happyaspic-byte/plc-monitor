@@ -1,7 +1,8 @@
 """Blender 4.5 LTS: make models, or make models BLEND_SOURCE=edited.blend.
 
-Edit a copy of bin/machines.generated.blend. Retain machine IDs, -fork/-belt
-pivots and machine-accent. Bake after editing; never bake the alarm colors.
+Edit a copy of bin/machines.generated.blend. Retain machine IDs,
+-fork/-extension/-load/-belt pivots and machine-accent. Bake after editing;
+never bake the alarm colors.
 """
 
 import math
@@ -16,6 +17,9 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_guards import build_guards
 from blender_hall import build_hall
+
+
+MOVABLE_SUFFIXES = ('-fork', '-extension', '-load', '-belt')
 
 
 # Dielectric powder coat, exposed steel and matte nonmetals should not mirror
@@ -129,6 +133,33 @@ def bake_contacts(parts):
             sample.color = (value, value, value, 1)
 
 
+def own_meshes(node):
+    """Mesh objects owned by this rigid group, excluding nested movable groups."""
+    parts = []
+
+    def walk(obj):
+        if obj.type == 'MESH':
+            parts.append(obj)
+        for child in obj.children:
+            if child.name.endswith(MOVABLE_SUFFIXES):
+                continue
+            walk(child)
+
+    walk(node)
+    return parts
+
+
+def bake_machine(root):
+    # Bake each rigid group independently so moving forks, extensions, cargo
+    # and belts do not shadow adjacent static or sibling parts at rest.
+    if root.name.endswith('-belt'):
+        return
+    bake_contacts(own_meshes(root))
+    for child in root.children:
+        if child.name.endswith(MOVABLE_SUFFIXES):
+            bake_machine(child)
+
+
 def main(source, output):
     # Blender 4.5's glTF add-on reads the logging threshold from debug_value.
     bpy.app.debug_value = 1  # warnings and errors
@@ -153,17 +184,8 @@ def main(source, output):
         if root.name in ('hall-rear', 'hall-west'):
             bake_contacts([root])
             continue
-        # Don't bake a moving fork or belt into the chassis at its starting pose.
-        body = []
-        for child in root.children:
-            if child.name.endswith('-belt'):
-                continue
-            parts = [obj for obj in (child, *child.children_recursive) if obj.type == 'MESH']
-            if child.name.endswith('-fork'):
-                bake_contacts(parts)
-            else:
-                body.extend(parts)
-        bake_contacts(body)
+        # Bake each movable group in isolation instead of at the rest pose.
+        bake_machine(root)
 
     result = bpy.ops.export_scene.gltf(
         filepath=str(output), export_format='GLB', export_yup=True, export_animations=False,

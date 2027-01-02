@@ -137,7 +137,7 @@ const POSITION_SPECS = {
     maxValue: 30,
     parse(raw) {
       if (typeof raw !== 'string') return null;
-      const match = /^(0[1-9]|[12]\d|30) 베이 · ([1-9]\d?)단$/.exec(raw);
+      const match = /^(0[1-9]|[12]\d|30) 베이 · ([1-5])단$/.exec(raw);
       return match ? {value:Number(match[1]), level:Number(match[2]), text:raw} : null;
     },
   },
@@ -177,7 +177,7 @@ export function readPosition(kind, device, snapshot) {
     text:parsed.text,
     state:observationCurrent(device,snapshot) ? 'current' : 'previous',
     ratio:(parsed.value-spec.minValue)/(spec.maxValue-spec.minValue),
-    height:parsed.level <= 5 ? (parsed.level-1)*14.5 : 0,
+    height:parsed.level ? (parsed.level-1)*14.5 : 0,
   };
 }
 

@@ -179,3 +179,36 @@ test('resizing during a home transition retargets the pending fit', () => {
   assert.ok(bounds.width > 1.88 && bounds.height > 1.88,
     `retargeted transition fills the narrower panel (${bounds.width.toFixed(3)}x${bounds.height.toFixed(3)})`);
 });
+
+test('fault visits ease in, return, and yield to manual or reduced-motion views', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const target = {x:-60,y:15,z:90};
+  const {camera,rig} = mount(1366,670,{reduced:false});
+  rig.visit(target, 'CNV-02');
+  assert.equal(rig.visiting,'CNV-02');
+  rig.tick(0);
+  rig.tick(280);
+  const mid = camera.zoom;
+  rig.tick(560);
+  assert.ok(mid > 1 && camera.zoom > mid);
+  t.mock.timers.tick(5000);
+  rig.tick(5000);
+  rig.tick(5700);
+  assert.equal(camera.zoom,1);
+  rig.visit(target,'CNV-02');
+  rig.step(1);
+  assert.ok(!rig.visiting);
+  rig.tick(6000);
+  rig.tick(6400);
+  const manual = camera.zoom;
+  t.mock.timers.tick(6000);
+  rig.visit(target,'STC-02');
+  assert.equal(rig.tick(13000),false);
+  assert.equal(camera.zoom,manual);
+  rig.dispose();
+  const reduced = mount(1366,670);
+  reduced.rig.visit(target,'CNV-02');
+  assert.equal(reduced.camera.zoom,1);
+  assert.ok(!reduced.rig.visiting);
+  reduced.rig.dispose();
+});

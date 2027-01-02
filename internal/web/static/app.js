@@ -7,6 +7,8 @@ import {viewport} from './viewport.js';
 import {trendStrip} from './trends.js';
 import {incidentStrip} from './incidents.js';
 import {siteEditor} from './site.js';
+import {routeDisplay} from './job-route.js';
+import {newFault} from './fault-focus.js';
 
 const $ = id => document.getElementById(id);
 for (const el of document.querySelectorAll('[data-icon]')) el.outerHTML = icon(el.dataset.icon);
@@ -18,6 +20,23 @@ let snapshot, devices, selected, view, stream, retry, lastSeen;
 let wall = false;
 let linked, priorityID, twin;
 let loadingModel;
+const renderRoute = routeDisplay($('jobRoute'));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const motionButtons = [$('motionToggle'), $('faultToggle')];
+function configureMotion() {
+  for (const button of motionButtons) {
+    const enabled = !reduceMotion.matches && button.dataset.off !== 'true';
+    button.disabled = reduceMotion.matches;
+    button.setAttribute('aria-pressed', String(enabled));
+    button.title = button.getAttribute('aria-label') + (reduceMotion.matches ? ' · 시스템 동작 줄이기 적용 중' : enabled ? ' 끄기' : ' 켜기');
+  }
+  twin?.setMotion(...motionButtons.map(b => b.getAttribute('aria-pressed') === 'true'));
+}
+for (const button of motionButtons) button.onclick = () => {
+  button.dataset.off = button.dataset.off !== 'true';
+  configureMotion();
+};
+reduceMotion.addEventListener('change', configureMotion);
 
 function setTheme(theme) {
   const light = theme === 'light';
@@ -134,7 +153,8 @@ async function drawMap(mode) {
       drawing.replaceChildren(canvas);
       twin = mountTwin(drawing,canvas,gl,warehouseAssets,{hover:locate,pick:id=>map.show(id),failed:fallback});
       twin.theme(document.documentElement.dataset.theme === 'dark');
-      if (devices) twin.update(devices,snapshot,priorityID,false);
+      configureMotion();
+      if (devices) updateTwin(false);
       viewNotice('');
     } catch (error) {
       return fallback(error);
@@ -193,6 +213,7 @@ function stageLayout() {
     wakeControls();
   }
   $('rail').hidden = stage && !panelOpen('alarmsToggle');
+  $('motionBar').hidden = !stage || snapshot.mode === 'idle';
   if (stage) {
     const empty = !snapshot.devices.some(d=>d.trends?.length) && !(wall && snapshot.history.length);
     const toggle = $('telemetryToggle');
@@ -255,6 +276,7 @@ function page() {
     else link.removeAttribute('aria-current');
   }
   $('overview').hidden = !snapshot || view !== 'overview';
+  if (view !== 'overview') twin?.settle();
   stageLayout();
   $('inventory').hidden = !snapshot || view === 'overview';
   $('summary').hidden = !snapshot || view === 'history';
@@ -456,8 +478,15 @@ function showAlarms(s, unobserved) {
   if (!note.hidden && note.textContent !== text) note.textContent = text;
   content($('alarms'),html);
 }
+function updateTwin(visible, fault) {
+  const stopped = document.body.classList.contains('paused');
+  const job = renderRoute(devices, snapshot, stopped);
+  twin.update(devices, snapshot, priorityID, visible && !stopped, job, fault);
+}
 function render(s) {
   const first = !snapshot;
+  const visible = view === 'overview' && !document.hidden && $('connection').className === 'on';
+  const fault = twin && visible && !document.querySelector('dialog[open]') ? newFault(snapshot, s) : null;
   const sourceChanged = first || s.sourceError !== snapshot.sourceError;
   if (first || s.mode !== snapshot.mode || s.staleSeconds !== snapshot.staleSeconds) sourceInfo(s);
   snapshot = s;
@@ -476,7 +505,7 @@ function render(s) {
   }
   const unobserved = summary(s.devices);
   showAlarms(s,unobserved);
-  if (twin) twin.update(devices,s,priorityID,view === 'overview' && !document.body.classList.contains('paused'));
+  if (twin) updateTwin(visible, fault);
   else colorPins(devices,labels,s,view === 'overview' ? previous : devices,priorityID);
   if (!first) {
     stageLayout();
@@ -496,6 +525,7 @@ function connected() {
     $('connection').className = 'on';
     overlayContext();
     if (linked || twin) locate(linked);
+    if (twin && snapshot) updateTwin(false);
   }
 }
 function reconnect() {
@@ -503,6 +533,10 @@ function reconnect() {
   $('connection').className = 'off';
   if ($('connection').textContent !== '서버 연결 끊김') $('connection').textContent = '서버 연결 끊김';
   $('linkWarning').hidden = false;
+  if (twin) {
+    renderRoute(devices, snapshot, true);
+    twin.settle();
+  }
   for (const el of document.querySelectorAll('.in-motion')) el.classList.remove('in-motion');
   overlayContext();
   if (linked || twin) locate(linked);

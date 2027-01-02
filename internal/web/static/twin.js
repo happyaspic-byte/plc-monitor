@@ -4,7 +4,7 @@ import {loadFinishes, workshopLight} from './warehouse-light.js';
 import {twinCamera} from './twin-camera.js';
 import {twinLabels} from './twin-labels.js';
 import {twinOutline} from './twin-outline.js';
-import {readPosition, beltMoving} from './drawing.js';
+import {motionTracks} from './twin-motion.js';
 
 const colors = {warning:0xe48d19, fault:0xec2847, offline:0x8c63d6, stale:0x7593ad, unknown:0x8090a2};
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -53,10 +53,10 @@ export function mountTwin(root, canvas, context, {machines, finishes}, {hover, p
   const {assets} = model;
   const viewDirection = new THREE.Vector3();
   for (const item of assets.values()) {
-    item.start = item.group.position.clone();
     item.base = item.accent.color.clone();
-    if (item.belt) item.beltOrigin = item.belt.position.x;
   }
+  const tracks = motionTracks(assets);
+  let jobOwner, animate = true, autoFocus = true;
   let disposed = false, frame = 0, width = 0, height = 0;
   let devices, primary, linked, filter, all, paused, dark, focusPending, pinned = null;
   const events = new AbortController();
@@ -64,6 +64,13 @@ export function mountTwin(root, canvas, context, {machines, finishes}, {hover, p
   const controls = twinCamera(camera,canvas,invalidate);
   const labels = twinLabels(root);
   const outline = twinOutline(scene,assets);
+  function settle() {
+    tracks.settle();
+    controls.endVisit();
+    invalidate();
+  }
+  reducedMotion.addEventListener('change',settle,{signal});
+  document.addEventListener('visibilitychange',settle,{signal});
   const resize = new ResizeObserver(() => {
     width = root.clientWidth;
     height = root.clientHeight;
@@ -79,24 +86,22 @@ export function mountTwin(root, canvas, context, {machines, finishes}, {hover, p
   function invalidate() {
     if (!frame && !disposed) frame = requestAnimationFrame(render);
   }
+  // Cap shadow/AO work during travel, always refresh on arrival.
+  let lastShadow = -Infinity, pendingShadow = false;
   function render(now) {
     frame = 0;
     if (!width || !height || disposed || !devices) return;
     try {
-      let more = controls.tick(now);
-      for (const item of assets.values()) {
-        if (!item.until) continue;
-        const remaining = (item.until-now)/1150;
-        if (remaining <= 0 || paused || reducedMotion.matches) {
-          item.belt.visible = false;
-          item.until = 0;
-        } else {
-          item.belt.visible = true;
-          item.belt.position.x = item.beltOrigin + 18 - remaining*36;
-          more = true;
-        }
+      const moving = tracks.tick(now);
+      const more = controls.tick(now) || moving;
+      if (tracks.takeDirty()) pendingShadow = true;
+      const cut = model.cutaway(camera.getWorldDirection(viewDirection));
+      if (cut || (pendingShadow && (!moving || now - lastShadow >= 100))) {
+        if (!cut) model.updateContacts();
+        pendingShadow = false;
+        lastShadow = now;
+        renderer.shadowMap.needsUpdate = true;
       }
-      if (model.cutaway(camera.getWorldDirection(viewDirection))) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene,camera);
       labels.project(camera,assets,width,height);
       if (focusPending) {
@@ -143,7 +148,7 @@ export function mountTwin(root, canvas, context, {machines, finishes}, {hover, p
       accent.emissiveIntensity = match ? .55 : tone && !paused ? .16 : 0;
     }
     outline.update(devices,linked,filter,paused,dark);
-    labels.update(devices,primary,linked,filter,all,paused);
+    labels.update(devices,primary,linked,filter,all,paused,paused ? null : jobOwner);
     invalidate();
   }
   const neutral = new THREE.Color(0x8593a3);
@@ -154,52 +159,43 @@ export function mountTwin(root, canvas, context, {machines, finishes}, {hover, p
     filter = status;
     all = showIDs;
     paused = stopped;
+    if (paused) jobOwner = null;
+    if (filter) controls.endVisit();
     pinned = nextPinned;
     refresh();
   }
-  function update(next, snapshot, alarm, visible) {
-    const previous = devices;
+  function update(next, snapshot, alarm, visible, job, fault) {
     devices = next;
     primary = alarm;
-    let moved = false;
-    for (const [id,item] of assets) {
-      const d = devices.get(id);
-      const kind = item.fork ? 'crane' : id.startsWith('RGV-') ? 'rgv' : null;
-      if (kind) {
-        const pos = readPosition(kind,d,snapshot);
-        const {position} = item.group;
-        const {x, z} = position;
-        if (kind === 'crane') {
-          position.z = pos ? 9-177*pos.ratio : item.start.z;
-          item.fork.position.y = 14+(pos?.height || 0);
-        } else {
-          position.x = item.start.x + (pos ? 130*pos.ratio-65 : 0);
-        }
-        if (x !== position.x || z !== position.z) moved = true;
-        if (pos?.text !== item.position?.text) renderer.shadowMap.needsUpdate = true;
-        item.position = pos;
-      }
-      if (item.belt) {
-        if (!visible || !beltMoving(d,snapshot) || reducedMotion.matches) {
-          item.until = 0;
-          item.belt.visible = false;
-        } else if (previous && previous.get(id).lastSuccess !== d.lastSuccess) {
-          item.until = performance.now()+1150;
-        }
-      }
+    jobOwner = job?.owner;
+    const play = visible && !paused && !document.hidden && !reducedMotion.matches;
+    tracks.update(devices, snapshot, performance.now(), play && animate);
+    if (play && autoFocus && fault && !filter && !pinned && assets.has(fault)) {
+      controls.visit(centerOf(assets.get(fault)), fault);
     }
-    if (moved) model.updateContacts();
+    if (controls.visiting && (!play || devices.get(controls.visiting)?.status !== 'fault')) controls.endVisit();
     refresh();
+  }
+  function setMotion(enabled, automatic) {
+    animate = enabled;
+    autoFocus = automatic;
+    if (!animate) tracks.settle();
+    if (!autoFocus) controls.endVisit();
+    invalidate();
   }
 
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const hits = [];
   const pickable = [];
-  // Snapshot before animated belt decals and outlines become visible.
+  // Include initially hidden loads. The ancestor visibility check below
+  // keeps unloaded decks, cutaway walls and indicators out of hit testing.
   scene.traverseVisible(node => {
     if (node.isMesh) pickable.push(node);
   });
+  for (const item of assets.values()) {
+    item.load?.traverse(node => { if (node.isMesh) pickable.push(node); });
+  }
   function equipmentAt(e) {
     const rect = canvas.getBoundingClientRect();
     pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);
@@ -253,12 +249,15 @@ export function mountTwin(root, canvas, context, {machines, finishes}, {hover, p
   },{signal});
   canvas.addEventListener('webglcontextlost',()=>failed(new Error('WebGL context lost')),{signal});
 
+  function centerOf(item) {
+    const center = item.group.position.clone();
+    center.y = item.anchor.position.y*.52;
+    return center;
+  }
   function focus(id) {
     const item = assets.get(id);
     if (!item) return;
-    const center = item.group.position.clone();
-    center.y = item.anchor.getWorldPosition(new THREE.Vector3()).y*.52;
-    controls.focus(center);
+    controls.focus(centerOf(item));
     focusPending = id;
   }
   function dispose() {
@@ -289,6 +288,6 @@ export function mountTwin(root, canvas, context, {machines, finishes}, {hover, p
     renderer.dispose();
     if (!context.isContextLost()) renderer.forceContextLoss();
   }
-  return {theme,update,highlight,focus,dispose,position:id=>assets.get(id)?.position,
+  return {theme,update,highlight,focus,dispose,settle,setMotion,position:id=>assets.get(id)?.position,
     home() { focusPending = null; controls.home(); }, top:controls.top, step:controls.step, orbit:controls.orbit};
 }

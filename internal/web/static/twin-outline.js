@@ -1,7 +1,8 @@
 // Model-space contour outlines for the warehouse twin. Outlines are built
-// lazily from each asset's actual geometry (moving crane forks included),
-// then drawn as thin unlit tubes with depth testing disabled so faults and
-// selections remain readable through racks and machinery.
+// lazily from each asset's actual geometry (crane forks and tines outlined
+// separately, cargo excluded), then drawn as thin unlit tubes with depth
+// testing disabled so faults and selections remain readable through racks
+// and machinery.
 import * as THREE from './three.min.js';
 
 const CORE_RADIUS = 0.34;
@@ -521,9 +522,13 @@ export function twinOutline(scene, assets) {
     const meshes = [];
     if (!part) return meshes;
     const skip = new Set();
+    if (item.belt) skip.add(item.belt);
+    if (item.load) skip.add(item.load);
     if (part === item.group) {
       if (item.fork) skip.add(item.fork);
-      if (item.belt) skip.add(item.belt);
+      if (item.extension) skip.add(item.extension);
+    } else if (part === item.fork) {
+      if (item.extension) skip.add(item.extension);
     }
     const walk = node => {
       if (skip.has(node)) return;
@@ -576,6 +581,9 @@ export function twinOutline(scene, assets) {
     if (item.fork && unit.fork === undefined) {
       unit.fork = createUnit(item, item.fork, `${id}-fork`) || null;
     }
+    if (item.extension && unit.extension === undefined) {
+      unit.extension = createUnit(item, item.extension, `${id}-extension`) || null;
+    }
     return unit;
   }
 
@@ -593,6 +601,7 @@ export function twinOutline(scene, assets) {
     if (!unit) return;
     setUnit(unit.main, null, null, null, false);
     setUnit(unit.fork, null, null, null, false);
+    setUnit(unit.extension, null, null, null, false);
   }
 
   function update(devices, linked, filter, paused, night) {
@@ -637,13 +646,16 @@ export function twinOutline(scene, assets) {
       const unit = ensureUnits(id, item);
       const main = unit.main || null;
       const fork = unit.fork || null;
-      if (!main && !fork) {
+      const extension = unit.extension || null;
+      if (!main && !fork && !extension) {
         setUnit(unit.main, null, null, null, false);
         setUnit(unit.fork, null, null, null, false);
+        setUnit(unit.extension, null, null, null, false);
         continue;
       }
       setUnit(main, coreMaterial, haloMaterial, lineMaterial, Boolean(main));
       setUnit(fork, coreMaterial, haloMaterial, lineMaterial, Boolean(fork));
+      setUnit(extension, coreMaterial, haloMaterial, lineMaterial, Boolean(extension));
     }
   }
 

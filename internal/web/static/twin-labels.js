@@ -411,7 +411,7 @@ export function twinLabels(root) {
     entries.delete(entry.id);
   }
 
-  function update(devices, primary, linked, filter, all, paused) {
+  function update(devices, primary, linked, filter, all, paused, jobOwner) {
     if (disposed) return;
     const filterOn = typeof filter === 'string' && filter !== '';
     const showAll = Boolean(all);
@@ -437,7 +437,8 @@ export function twinLabels(root) {
       const isDim = filterOn && status !== filter && !isLinked;
       const faultLike = status === 'fault' || (isPrevious && device.lastStatus === 'fault');
       const hasDetail = faultLike && (isLinked || (!linkedFault && isPrimary && !isDim));
-      const visible = showAll || isLinked || isMatch || !NEUTRAL.has(state);
+      const tracking = id === jobOwner && !isDim;
+      const visible = tracking || showAll || isLinked || isMatch || !NEUTRAL.has(state);
 
       const detailCause = hasDetail ? rawText(status === 'fault' ? device.reason : device.lastReason) : '';
       const visibleCause = detailCause.trim();
@@ -446,9 +447,10 @@ export function twinLabels(root) {
       const currentReason = rawText(device.reason);
       let stateText = statusLabel(status);
       if (isPaused && !NEUTRAL.has(state)) stateText = `이전 ${stateText}`;
-      const badgeText = NEUTRAL.has(state) ? '' : stateText;
+      const badgeText = tracking && state === 'normal' ? '적재' : NEUTRAL.has(state) ? '' : stateText;
       const retainedNote = retained ? `${statusLabel(device.lastStatus)} 해제 미확인` : '';
       let label = `${id}${name ? ` ${name}` : ''} · ${stateText}`;
+      if (tracking) label += ' · 작업 화물 적재';
       if (currentReason) label += ` · ${currentReason}`;
       if (retained) {
         const lastReason = rawText(device.lastReason);
@@ -458,13 +460,17 @@ export function twinLabels(root) {
 
       let priority = PRIORITY[state] ?? 10;
       if (isDim) priority -= 15;
+      if (tracking) priority += 25;
+      entry.tracking = tracking;
+      entry.btn.classList.toggle('is-carrier',tracking);
+      entry.g.classList.toggle('is-carrier',tracking);
       if (isMatch) priority += 5;
       if (isPrimary) priority += 100;
       if (isLinked) priority += 150;
       if (hasDetail) priority += 40;
       if (state === 'fault') priority += 12;
       entry.priority = priority;
-      entry.critical = isPrimary || isLinked || hasDetail || (state === 'fault' && !isDim);
+      entry.critical = isPrimary || isLinked || tracking || hasDetail || (state === 'fault' && !isDim);
 
       if (entry.state !== state) {
         entry.state = state;
@@ -690,9 +696,12 @@ export function twinLabels(root) {
 
     const anchorPx = new Map();
     for (const [id, item] of assets) {
-      const anchor = item?.anchor;
+      const cargo = entries.get(id)?.tracking && item.load?.visible;
+      const anchor = cargo ? item.load : item?.anchor;
       if (!anchor) continue;
-      const {x: nx, y: ny, z: nz} = point.setFromMatrixPosition(anchor.matrixWorld).project(camera);
+      point.setFromMatrixPosition(anchor.matrixWorld);
+      if (cargo) point.y += 10;
+      const {x: nx, y: ny, z: nz} = point.project(camera);
       if (nz < -1 || nz > 1 || nx < -1 || nx > 1 || ny < -1 || ny > 1) continue;
       const sx = (nx + 1) * 0.5 * wView;
       const sy = (1 - ny) * 0.5 * hView;

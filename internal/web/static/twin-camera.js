@@ -129,6 +129,7 @@ export function twinCamera(camera, canvas, invalidate) {
   let homeFit = homeView(HOME_POLAR_MAX);
   let mode = 'home'; // 'home' | 'top' | 'focus' keep a responsive framing; 'free' keeps user pose
   let transition = null;
+  let visitTimer, visiting;
   let syncing = false;
   let disposed = false;
   let ready = false;
@@ -227,8 +228,15 @@ export function twinCamera(camera, canvas, invalidate) {
     syncView();
   }
 
+  function cancelVisit() {
+    if (!visiting) return;
+    clearTimeout(visitTimer);
+    visiting = null;
+  }
+
   function startTransition(state, duration) {
     if (disposed) return;
+    cancelVisit();
     if (motionQuery.matches || duration <= 0) {
       transition = null;
       applyState(state);
@@ -313,6 +321,19 @@ export function twinCamera(camera, canvas, invalidate) {
     startTransition({ position, target, zoom: focusZoomGoal() }, DURATION.focus);
   }
 
+  // Automatic visits never capture keyboard focus, replace an operator's
+  // chosen view, or pull the camera back after manual input.
+  function visit(point, id) {
+    if (disposed || motionQuery.matches || mode !== 'home' || transition || !point || !id) return;
+    focus(point);
+    visiting = id;
+    visitTimer = setTimeout(endVisit, 5000);
+  }
+
+  function endVisit() {
+    if (visiting) home();
+  }
+
   function step(direction) {
     if (disposed) return;
     const d = Number(direction);
@@ -360,6 +381,7 @@ export function twinCamera(camera, canvas, invalidate) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    cancelVisit();
     transition = null;
     controls.removeEventListener('start', onStart);
     controls.removeEventListener('change', onChange);
@@ -369,6 +391,7 @@ export function twinCamera(camera, canvas, invalidate) {
 
   function onStart() {
     // Pointer, touch or wheel input takes over immediately from any transition.
+    cancelVisit();
     mode = 'free';
     transition = null;
   }
@@ -392,5 +415,5 @@ export function twinCamera(camera, canvas, invalidate) {
   motionQuery.addEventListener('change', onMotion);
   ready = true;
 
-  return { resize, home, top, orbit, focus, step, tick, dispose };
+  return { resize, home, top, orbit, focus, visit, endVisit, get visiting() { return visiting; }, step, tick, dispose };
 }

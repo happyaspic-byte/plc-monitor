@@ -538,7 +538,13 @@ function addPalletLoad(B, m, {x = 0, y = 0, z = 0, w = 16.4, d = 15.2, variant =
 // STC-01..04 stacker cranes. Fork local origin defaults to (0, 14, 0).
 // ---------------------------------------------------------------------------
 
-function fillSTC(B, F, m, accent, index) {
+// The tracked load retains its wrapping and dimensions at every handoff.
+function movingLoad(builder, materials) {
+  addPalletLoad(builder, materials, {w: 18.4, d: 16, variant: 0, seed: 3});
+  for (const x of [-4.5, 4.5]) builder.box(materials.steel, 1.2, .15, 11, x, 9.84, 0);
+}
+
+function fillSTC(B, F, E, L, m, accent) {
   // Rail wheels at local x=+/-8, z=+/-7.8.
   for (const sx of [-8, 8]) {
     for (const sz of [-7.8, 7.8]) {
@@ -627,37 +633,31 @@ function fillSTC(B, F, m, accent, index) {
   for (const hx of [4.0, 4.7]) B.cyl(m.rubber, 0.22, 55.0, hx, 59.5, -7.18, 8);
   for (const hy of [36.0, 57.0, 78.0]) B.box(m.steelDark, 1.8, 1.1, 0.7, 4.35, hy, -7.18);
 
-  // Fork carriage, tines and carried pallet load. The load backrest keeps the
-  // pallet clear while adding a readable safety grid behind the load.
+  // Fork carriage and load backrest stay on the carriage pivot. The tines
+  // slide forward in the extension group and carry the pallet load at rest.
   F.bevel(m.steelDark, 22.6, 5.4, 1.8, 0.45, 0, 2.0, 0.5);
   for (const sx of [-7.55, 7.55]) {
     F.box(m.bright, 2.1, 4.8, 1.2, sx, 2.0, -0.95);
   }
   for (const sx of [-8.4, 8.4]) {
     F.box(m.steelDark, 4.0, 1.2, 3.0, sx, 3.2, 2.0);
-    F.bevel(m.steelLight, 3.3, 1.4, 22.6, 0.35, sx, 4.2, 12.1);
-    F.box(m.steelDark, 3.28, 0.75, 1.5, sx, 4.02, 23.75, 0.3, 0, 0);
+    // Fixed support rail carries the tines through the full 11-unit stroke.
+    F.box(m.steelDark, 3.8, 0.8, 10.6, sx, 3.1, 8.0);
+    E.bevel(m.steelLight, 3.3, 1.4, 22.6, 0.35, sx, 4.2, 12.1);
+    E.box(m.steelDark, 3.28, 0.75, 1.5, sx, 4.02, 23.75, 0.3, 0, 0);
   }
   F.box(m.steelDark, 20.6, 1.1, 1.3, 0, 1.1, 1.1);
   for (const sx of [-7.9, 7.9]) F.box(m.steelDark, 0.65, 8.8, 0.65, sx, 8.4, 1.55);
   for (const y of [6.7, 9.2, 11.7]) F.box(m.steelLight, 16.4, 0.42, 0.42, 0, y, 1.55);
   for (const sx of [-4.7, -2.35, 0, 2.35, 4.7]) F.box(m.steelDark, 0.34, 5.5, 0.34, sx, 9.25, 1.55);
-  addPalletLoad(F, m, {
-    x: 0,
-    y: 4.9,
-    z: 12.9,
-    w: 19.2,
-    d: 19.3,
-    variant: 0,
-    seed: [1, 2, 4, 5][index % 4],
-  });
+  movingLoad(L, m);
 }
 
 // ---------------------------------------------------------------------------
 // RGV-01..02 rail shuttles. Group origin is deck/base center; rails z=+/-8.
 // ---------------------------------------------------------------------------
 
-function fillRGV(B, m, accent, index) {
+function fillRGV(B, L, m, accent, index) {
   for (const sx of [-10.5, 10.5]) {
     for (const sz of [-8, 8]) {
       B.cyl(m.steelDark, 1.9, 1.8, sx, 4.12, sz, 16, Math.PI / 2, 0, 0);
@@ -741,6 +741,8 @@ function fillRGV(B, m, accent, index) {
   if (index === 1) {
     B.box(m.yellow, 4.2, 0.5, 1.4, -11.2, 13.2, 11.9);
   }
+
+  movingLoad(L, m);
 }
 
 // ---------------------------------------------------------------------------
@@ -1031,10 +1033,11 @@ function fillScanner(B, m, accent) {
 
 // ---------------------------------------------------------------------------
 // CNV-01..04 conveyors. Origin at conveyor center; belt/arrows along local X.
+// Cargo rests in a group centered at x=0 so runtime can offset it along X.
 // Corner beacons are reusable asset mesh instances placed by the node graph.
 // ---------------------------------------------------------------------------
 
-function fillConveyor(B, beltB, m, accent, def) {
+function fillConveyor(B, beltB, loadB, m, accent, def) {
   const L = def.length;
   const hl = L / 2;
   const legXs = [-hl + 7.0, 0, hl - 7.0];
@@ -1131,17 +1134,7 @@ function fillConveyor(B, beltB, m, accent, def) {
   B.cyl(m.iron, 0.48, 0.5, cx + 1.3, 11.4, 18.2, 12, Math.PI / 2, 0, 0);
   B.box(m.rubber, 0.8, 9.1, 0.8, cx + 2.2, 4.55, 16.0);
 
-  if (def.load) {
-    addPalletLoad(B, m, {
-      x: hl - 11.5,
-      y: 18.85,
-      z: 0,
-      w: 16.0,
-      d: 16.4,
-      variant: def.variant,
-      seed: def.seed,
-    });
-  }
+  movingLoad(loadB, m);
 
   if (beltB) {
     for (const xc of [-3.8, 0, 3.8]) {
@@ -1229,11 +1222,31 @@ for (let i = 0; i < 4; i++) {
   const id = `STC-0${i + 1}`;
   const main = new Builder();
   const forkBuilder = new Builder();
-  fillSTC(main, forkBuilder, mats, ACCENT, i);
+  const extensionBuilder = new Builder();
+  const loadBuilder = new Builder();
+  fillSTC(main, forkBuilder, extensionBuilder, loadBuilder, mats, ACCENT);
   const children = [];
   pushMeshNodes(children, id, main);
+
+  const loadChildren = [];
+  pushMeshNodes(loadChildren, `${id}-load`, loadBuilder);
+  const extensionChildren = [];
+  pushMeshNodes(extensionChildren, `${id}-extension`, extensionBuilder);
+  addChildNode(extensionChildren, {
+    name: `${id}-load`,
+    translation: [0, 4.9, 12.9],
+    children: loadChildren,
+    extras: {role: 'load', machine: id},
+  });
+
   const forkChildren = [];
   pushMeshNodes(forkChildren, `${id}-fork`, forkBuilder);
+  addChildNode(forkChildren, {
+    name: `${id}-extension`,
+    translation: [0, 0, 0],
+    children: extensionChildren,
+    extras: {role: 'extension', machine: id},
+  });
   addChildNode(children, {
     name: `${id}-fork`,
     translation: [0, 14, 0],
@@ -1251,9 +1264,18 @@ for (let i = 0; i < 4; i++) {
 for (let i = 0; i < 2; i++) {
   const id = `RGV-0${i + 1}`;
   const B = new Builder();
-  fillRGV(B, mats, ACCENT, i);
+  const loadBuilder = new Builder();
+  fillRGV(B, loadBuilder, mats, ACCENT, i);
   const children = [];
   pushMeshNodes(children, id, B);
+  const loadChildren = [];
+  pushMeshNodes(loadChildren, `${id}-load`, loadBuilder);
+  addChildNode(children, {
+    name: `${id}-load`,
+    translation: [0, 16.85, 0],
+    children: loadChildren,
+    extras: {role: 'load', machine: id},
+  });
   addMachineRoot({
     name: id,
     children,
@@ -1301,19 +1323,14 @@ for (let i = 0; i < 2; i++) {
   });
 }
 
-// CNV-01..04 (body, belt arrows, two instances of shared beacon meshes)
-const conveyors = [
-  {id: 'CNV-01', length: 100, load: true, variant: 0, seed: 1},
-  {id: 'CNV-02', length: 94, load: false, variant: 0, seed: 2},
-  {id: 'CNV-03', length: 94, load: true, variant: 1, seed: 4},
-  {id: 'CNV-04', length: 89, load: true, variant: 2, seed: 3},
-];
-for (const def of conveyors) {
+// CNV-01..04 (body, belt arrows, load group, two instances of shared beacons)
+for (const def of MACHINE_SPECS.filter(spec => spec.belt)) {
   const id = def.id;
   const hl = def.length / 2;
   const main = new Builder();
   const beltBuilder = new Builder();
-  fillConveyor(main, beltBuilder, mats, ACCENT, def);
+  const loadBuilder = new Builder();
+  fillConveyor(main, beltBuilder, loadBuilder, mats, ACCENT, def);
   const children = [];
   pushMeshNodes(children, id, main);
   addChildNode(children, {
@@ -1334,6 +1351,14 @@ for (const def of conveyors) {
     name: `${id}-belt`,
     children: beltChildren,
     extras: {role: 'belt', machine: id},
+  });
+  const loadChildren = [];
+  pushMeshNodes(loadChildren, `${id}-load`, loadBuilder);
+  addChildNode(children, {
+    name: `${id}-load`,
+    translation: [0, 18.85, 0],
+    children: loadChildren,
+    extras: {role: 'load', machine: id},
   });
   addMachineRoot({
     name: id,

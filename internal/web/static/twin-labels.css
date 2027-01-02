@@ -154,6 +154,10 @@
 .twin-tag.is-linked:is([data-state=normal], [data-state=unknown]) .twin-tag-id {
   color: var(--ink, #162031);
 }
+.twin-tag.is-carrier[data-state=normal], .twin-leader.is-carrier[data-state=normal] {
+  --tone: var(--accent);
+  border-color: var(--accent);
+}
 .twin-tag.is-match { border-color: var(--tone, var(--strong-line)); }
 .twin-tag.is-match .twin-tag-id { color: var(--ink, #162031); }
 
